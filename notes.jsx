@@ -193,9 +193,9 @@ export function useDraft(source) {
 }
 export function QuickNote() {
   const [key, next] = useState(0)
-  return <Pad key={key} reset={() => next((k) => k + 1)} />
+  return <Pad key={key} resume={key > 0} reset={() => next((k) => k + 1)} />
 }
-function Pad({ reset }) {
+function Pad({ reset, resume }) {
   const { go, of, upload, today, toast, task } = useApp()
   const [initial] = useState(() => ({
     id: id(),
@@ -212,6 +212,9 @@ function Pad({ reset }) {
     .sort((a, b) => +!!b.pinned - +!!a.pinned)
     .slice(0, 3)
   const input = useRef()
+  useEffect(() => {
+    if (resume) input.current?.focus({ preventScroll: true })
+  }, [])
   async function finish() {
     const r = await flush()
     if (!r?.rev) {
@@ -251,6 +254,10 @@ function Pad({ reset }) {
       </Title>
       <div
         className="pad"
+        onBlur={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget)) focus(false)
+        }}
+        onFocus={() => focus(true)}
         style={{ background: value.color }}
         onDragOver={(e) => e.preventDefault()}
         onDrop={(e) => {
@@ -273,7 +280,7 @@ function Pad({ reset }) {
             }
           }}
           onKeyDown={(e) => {
-            if (e.key === 'Enter' && e.ctrlKey) {
+            if (!e.nativeEvent.isComposing && e.key === 'Enter' && e.ctrlKey) {
               e.preventDefault()
               fresh()
             }
@@ -325,7 +332,10 @@ function Pad({ reset }) {
         </div>
       </div>
       <div className="between memoBottom">
-        <small>{status || '自动保存到本机'}</small>
+        <small>
+          <span role="status">{status || '自动保存到本机'}</span>
+          {active && <span className="padKey"> · Ctrl + Enter 新建</span>}
+        </small>
         <button className="link" onClick={() => go(2)}>
           全部便签 <ChevronRight size={14} />
         </button>
@@ -335,7 +345,7 @@ function Pad({ reset }) {
           <i style={{ background: r.color || colors[0] }} />
           {r.pinned && <Pin size={12} />}
           <span>{r.title || short(r.body) || '图片便签'}</span>
-          <small>{clock(new Date(r.updated))}</small>
+          <small>{day(r.updated) === today ? clock(new Date(r.updated)) : day(r.updated).slice(5)}</small>
         </button>
       ))}
     </section>

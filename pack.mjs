@@ -14,7 +14,7 @@ import assert from 'node:assert/strict'
 assert.equal(process.platform, 'win32')
 assert.equal(process.arch, 'x64')
 const digest = (b) => createHash('sha256').update(b).digest('hex')
-const folder = 'output/Dayflow-1.0-Windows-x64.zip'
+const folder = 'output/Dayflow-1.1-Windows-x64.zip'
 mkdirSync('runtime', { recursive: true })
 const bin = 'runtime/node.exe'
 if (!existsSync(bin) || digest(readFileSync(bin)) !== digest(readFileSync(process.execPath)))
@@ -68,5 +68,5 @@ const zip = zipSync(items, { level: 6 })
 const copied = unzipSync(zip)
 for (const [n, b] of Object.entries(items)) assert.equal(digest(copied[n]), digest(b))
 writeFileSync(folder, zip)
-writeFileSync(folder + '.sha256', digest(zip) + '  Dayflow-1.0-Windows-x64.zip\n')
+writeFileSync(folder + '.sha256', digest(zip) + '  Dayflow-1.1-Windows-x64.zip\n')
 console.log('ZIP verified', Object.keys(copied).length, zip.length, digest(zip))

@@ -700,7 +700,7 @@ export function Settings() {
         <section className="card settings">
           <Title icon={HardDrive}>本地运行状态</Title>
           <p className="explain">
-            Dayflow · 1.0
+            Dayflow · 1.1
             <br />
             SQLite 数据库已连接 · 数据修订号 {snap.seq}
             <br />

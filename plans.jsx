@@ -32,6 +32,7 @@ import {
 } from 'lucide-react'
 import {
   useApp,
+  useClock,
   id,
   Button,
   Small,
@@ -74,31 +75,9 @@ import {
 import { scenery } from './Art.jsx'
 export const done = (t) => t.state === 'done'
 const stage = { todo: '待处理', doing: '进行中', verify: '待验证', done: '已完成' }
-function parse(s, date) {
-  let title = s.trim(),
-    start = '',
-    end = ''
-  const dayMatch = title.match(/今天|明天|后天/)
-  if (dayMatch) {
-    date = shift(day(), ['今天', '明天', '后天'].indexOf(dayMatch[0]))
-    title = title.replace(dayMatch[0], '')
-  }
-  const time = title.match(/(上午|下午|晚上|早上)?\s*(\d{1,2})(?:点|:|：)(\d{1,2})?分?/)
-  if (time) {
-    let h = +time[2] + (/下午|晚上/.test(time[1]) && +time[2] < 12 ? 12 : 0)
-    if (h < 24 && +(time[3] || 0) < 60) {
-      start = String(h).padStart(2, '0') + ':' + (time[3] || '00').padStart(2, '0')
-      title = title.replace(time[0], '')
-    }
-  }
-  const length = title.match(/[,，]?\s*(?:持续)?(\d+)(小时|分钟)/)
-  if (length && start) {
-    end = clock(new Date(at(date, start) + Number(length[1]) * (length[2] === '小时' ? 60 : 1) * 60000))
-    title = title.replace(length[0], '')
-  }
-  return { title: title.trim(), day: date, start, end }
-}
-export function TaskEditor({ initial }) {
+import { parsePlan } from './flow.mjs'
+import { Capture } from './flow.jsx'
+export function TaskEditor({ initial, afterSave }) {
   const { close, today, of, save, trash, on, go, toast, task, tasks } = useApp()
   const [t, set] = useState(() => ({
     type: 'task',
@@ -186,8 +165,10 @@ export function TaskEditor({ initial }) {
       lock(false)
       return
     }
+    const { issue, ...parsed } = parsePlan(t.title, t.day, today)
     const base = {
       ...t,
+      ...(!t.rev && !t.start && !issue && parsed.title && parsed.title !== t.title ? parsed : {}),
       projectId: t.source === 'dev' ? t.projectId || null : null,
       checks: draft.trim() ? [...t.checks, { s: draft, done: false }] : t.checks,
     }
@@ -200,8 +181,9 @@ export function TaskEditor({ initial }) {
       initial.noteId && !initial.rev ? '已关联到计划' : t.rev ? '更改已保存' : '已添加计划',
     )
     if (r) {
+      if (typeof afterSave === 'function') afterSave()
       close()
-      if (initial.noteId && !initial.rev) go(1, t.day)
+      if (initial.noteId && !initial.rev) go(1, base.day)
     }
     lock(false)
   }
@@ -217,8 +199,8 @@ export function TaskEditor({ initial }) {
             {...prop('title')}
             onBlur={() => {
               if (!t.rev && !t.start) {
-                const a = parse(t.title, t.day)
-                if (a.title && a.title !== t.title) edit(a)
+                const { issue, ...a } = parsePlan(t.title, t.day)
+                if (!issue && a.title && a.title !== t.title) edit(a)
               }
             }}
           />
@@ -601,14 +583,16 @@ export function TaskEditor({ initial }) {
     </Modal>
   )
 }
-export function Tasks({ list, compact = false, allowDrop = false }) {
-  const { toggle, task, go, today, change, now } = useApp()
+export function Tasks({ list, compact = false, allowDrop = false, timeline = false, highlight }) {
+  const { toggle, task, today, timer, focus, now, toast } = useApp()
+  const { start } = useTimer()
   const time = clock(new Date(now))
   const current = (t) =>
+    (timer?.taskId === t.id && !!timer.started) ||
     t.state === 'doing' ||
     (!done(t) && t.day === today && t.start && t.start <= time && t.end && time < t.end)
   return (
-    <div className="taskList">
+    <div className={'taskList' + (timeline ? ' timelineRows' : '')}>
       {list.map((t) => (
         <div
           key={t.id}
@@ -616,7 +600,10 @@ export function Tasks({ list, compact = false, allowDrop = false }) {
           onDragStart={(e) => e.dataTransfer.setData('text/plain', t.id)}
           className={'taskRow ' + (done(t) ? 'completed ' : '') + (current(t) ? 'working' : '')}
         >
-          <span className="taskTime">{t.start || '全天'}</span>
+          <span className="taskTime">
+            {t.start || '全天'}
+            {timeline && t.end && <small>{t.end}</small>}
+          </span>
           <button
             title={done(t) ? '取消完成' : '标为完成'}
             aria-label={(done(t) ? '取消完成 ' : '完成 ') + t.title}
@@ -627,7 +614,7 @@ export function Tasks({ list, compact = false, allowDrop = false }) {
           </button>
           <button className="taskName" onClick={() => task(t)}>
             {t.core && <Star size={14} fill="#ffac25" color="#ffac25" />}
-            <span>{t.title}</span>
+            <span title={t.title}>{t.title}</span>
             {t.checks?.length > 0 && (
               <small>
                 {t.checks.filter((x) => x.done).length}/{t.checks.length}
@@ -635,38 +622,32 @@ export function Tasks({ list, compact = false, allowDrop = false }) {
             )}
             {t.priority == 3 && <Flag size={14} color="#e65e59" />}
           </button>
+          {highlight === t.id && <small className="nowFlag">{current(t) ? '进行中' : '接下来'}</small>}
           {t.needsTime && !t.start && <small className="redText">冲突待排期</small>}
           {t.estimate && <small>{t.estimate} 分钟</small>}
           {t.due && t.due < today && !done(t) && <small className="redText">逾期</small>}
           <span className={'pill ' + t.source}>{modules[t.source]}</span>
+          {t.day === today && !done(t) && (!timer || timer.taskId === t.id) && (
+            <button
+              className={'startHere ' + (timer ? 'inProgress' : '')}
+              title={timer ? '查看专注' : '开始专注'}
+              aria-label={(timer ? '查看专注 ' : '开始专注 ') + t.title}
+              onClick={async () => {
+                if (timer) focus(true)
+                else if (await start(t)) toast('开始专注 · ' + t.title)
+              }}
+            >
+              {timer ? <Timer size={15} /> : <Play size={14} />}
+            </button>
+          )}
           {!compact && <Small icon={MoreHorizontal} title="编辑计划" onClick={() => task(t)} />}
         </div>
       ))}
     </div>
   )
 }
-export function QuickTask({ date }) {
-  const { task } = useApp(),
-    [value, set] = useState('')
-  return (
-    <form
-      className="quicktask"
-      onSubmit={(e) => {
-        e.preventDefault()
-        task(parse(value, date))
-        set('')
-      }}
-    >
-      <Plus size={19} />
-      <input
-        aria-label="快速添加计划"
-        value={value}
-        onChange={(e) => set(e.target.value)}
-        placeholder="快速添加计划，回车设置时间"
-      />
-      <button>添加</button>
-    </form>
-  )
+export function QuickTask({ date, source }) {
+  return <Capture inline date={date} source={source} />
 }
 export function useTimer() {
   const { save, timer, prefs, toast, timers, today, focus } = useApp()
@@ -801,7 +782,8 @@ function Soundscape() {
   )
 }
 export function Focus({ mini = false }) {
-  const { now, timer, timers, focus, today, on, prefs, toast, save, toggle, tasks } = useApp(),
+  const { timer, timers, focus, today, on, prefs, toast, save, toggle, tasks } = useApp(),
+    now = useClock(!!timer?.started),
     { start, control } = useTimer()
   const [choice, pick] = useState(''),
     [mode, set] = useState('normal')
@@ -812,9 +794,16 @@ export function Focus({ mini = false }) {
   const last = timers.find((t) => t.finished),
     rest = last?.kind === 'focus' && last?.expired
   const active = timer || { limit: mode === 'up' ? 0 : prefs.focus * 60 }
-  const elapsed = timers
-    .filter((t) => t.kind === 'focus')
-    .reduce((s, t) => s + durationOn(t, today, now), 0)
+  const priorSeconds = useMemo(
+    () =>
+      mini
+        ? 0
+        : timers
+            .filter((t) => t.kind === 'focus' && t.finished)
+            .reduce((s, t) => s + durationOn(t, today), 0),
+    [mini, timers, today],
+  )
+  const elapsed = priorSeconds + (timer?.kind === 'focus' ? durationOn(timer, today, now) : 0)
   const finish = async () => {
     const t = await control('finish')
     if (t && outcome) await save({ ...t, outcome })
@@ -1474,7 +1463,7 @@ export function Plans() {
             >
               {view}
             </Title>
-            <QuickTask date={date} />
+            <QuickTask date={date} source={filter} />
             {view === '清单' ? (
               <Tasks list={list} allowDrop />
             ) : (

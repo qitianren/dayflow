@@ -21,13 +21,14 @@ import {
   Smile,
   Target,
   LayoutGrid,
-  Clock3,
   ClipboardCheck,
   ListTodo,
   Heart,
 } from 'lucide-react'
 import {
   useApp,
+  useClock,
+  weekDays,
   Button,
   Chart,
   icons,
@@ -44,10 +45,19 @@ import {
 } from './ui.jsx'
 import { clock, day, shift, at, weekday, durationOn, pad } from './shared.mjs'
 import { scenery } from './Art.jsx'
-import { Tasks, Focus, done, QuickTask } from './plans.jsx'
+import { Tasks, Focus, done } from './plans.jsx'
 import { QuickNote } from './notes.jsx'
 
-function Blank({ add }) {
+function BannerTime({ seconds }) {
+  const time = new Date(useClock(true, seconds ? 1000 : 60000))
+  return (
+    <>
+      {clock(time)}
+      {seconds && <span>:{pad(time.getSeconds())}</span>}
+    </>
+  )
+}
+function Blank({ add, selected }) {
   return (
     <div className="firstTask">
       <svg width="132" height="101" viewBox="0 0 144 110" fill="none" aria-hidden="true">
@@ -77,8 +87,8 @@ function Blank({ add }) {
           strokeLinejoin="round"
         />
       </svg>
-      <b>今天还没有安排</b>
-      <p>定下第一个小目标，开启今天的计划。</p>
+      <b>{selected ? '今天' : '这天'}还没有安排</b>
+      <p>点击下方按钮，或按 Alt + N 快速记录。</p>
       <Button icon={Plus} kind="light" onClick={add}>
         添加计划
       </Button>
@@ -92,6 +102,7 @@ export function Home() {
     [view, V] = useState('时间轴'),
     [date, D] = useState(today)
   useEffect(() => D(today), [today])
+  useEffect(() => set(false), [date])
   const order = prefs.summaryOrder || [0, 1, 2, 3]
   const list = on(date),
     finished = list.filter(done),
@@ -200,6 +211,13 @@ export function Home() {
         </section>
       )
     })
+  const selectedWeek = weekDays(date)
+  const inProgress = active.find(
+    (t) =>
+      t.state === 'doing' ||
+      (date === today && t.start && t.end && t.start <= clock(time) && clock(time) < t.end),
+  )
+  const next = inProgress || active.find((t) => t.start && (date !== today || t.start > clock(time)))
   const plan = (
     <section className="card homePlan">
       <Title
@@ -222,7 +240,9 @@ export function Home() {
       <div className="between planInfo">
         <div className="row">
           <Small title="前一天" icon={ChevronLeft} onClick={() => D(shift(date, -1))} />
-          <button onClick={() => D(today)}>{date === today ? '今天' : dateText(date)}</button>
+          <button title="回到今天" onClick={() => D(today)}>
+            {date === today ? '今天' : dateText(date)}
+          </button>
           <Small title="后一天" icon={ChevronRight} onClick={() => D(shift(date, 1))} />
         </div>
         <small>
@@ -233,6 +253,25 @@ export function Home() {
         </small>
       </div>
       <Bar value={finished.length} total={list.length} />
+      <div className="weekStrip" aria-label="本周安排">
+        {selectedWeek.map((d) => {
+          const items = on(d),
+            pending = items.filter((x) => !done(x)).length
+          return (
+            <button
+              key={d}
+              aria-pressed={d === date}
+              aria-label={d + '，待完成 ' + pending + ' 项'}
+              title={dateText(d) + ' · 共 ' + items.length + ' 项'}
+              onClick={() => D(d)}
+            >
+              <span>{d === today ? '今' : weekday(d)}</span>
+              <b>{+d.slice(-2)}</b>
+              <i className={pending ? 'pending' : items.length ? 'complete' : ''} />
+            </button>
+          )
+        })}
+      </div>
       {core.length > 0 && (
         <div className="core">
           <Target size={17} />
@@ -245,18 +284,23 @@ export function Home() {
         </div>
       )}
       {!list.length ? (
-        <Blank add={() => task({ day: date })} />
+        <Blank selected={date === today} add={() => task({ day: date })} />
       ) : (
-        <div className={'homeItems ' + (view === '时间轴' ? 'timeView' : 'simpleList')}>
-          <Tasks list={active} compact />
+        <div key={date} className={'homeItems ' + (view === '时间轴' ? 'timeView' : 'simpleList')}>
+          <Tasks
+            list={active}
+            compact
+            timeline={view === '时间轴'}
+            highlight={date === today ? next?.id : null}
+          />
           {!active.length && (
             <div className="achieved">
               <Check size={21} />
-              今天的安排全部完成了
+              {date === today ? '今天' : '当天'}的安排全部完成了
             </div>
           )}
           {finished.length > 0 && (
-            <button className="expand" onClick={() => set(!show)}>
+            <button aria-expanded={show} className="expand" onClick={() => set(!show)}>
               <ChevronDown size={15} />
               已完成 {finished.length} 项
             </button>
@@ -392,8 +436,7 @@ export function Home() {
           hidden={prefs.clockStyle === 'hide'}
           onClick={() => go(1)}
         >
-          {clock(time)}
-          {prefs.clockStyle !== 'minute' && <span>:{pad(time.getSeconds())}</span>}
+          <BannerTime seconds={prefs.clockStyle !== 'minute'} />
         </button>
         <div
           className="heroStats"

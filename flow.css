@@ -1,0 +1,670 @@
+/* Desktop surfaces */
+.app:not(.dark) {
+  --muted: #607695;
+  --line: #dfe8f3;
+  --shadow: 0 7px 24px #24487609, 0 2px 4px #24487605;
+}
+.app.dark {
+  --muted: #a6bad7;
+}
+.app .sidebar,
+.app main {
+  transition:
+    width 0.22s ease,
+    margin-left 0.22s ease;
+}
+.app main {
+  min-width: 0;
+}
+.app header.top {
+  border-radius: 18px;
+}
+.search {
+  transition:
+    box-shadow 0.16s,
+    background 0.16s;
+  min-width: 0;
+}
+.search:hover {
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--brand) 35%, transparent);
+  background: var(--surface);
+}
+.top .timerBtn {
+  font-variant-numeric: tabular-nums;
+}
+.app .top .timerBtn,
+.app .top .addBtn {
+  flex-shrink: 0;
+}
+nav button.active svg {
+  stroke-width: 2.1;
+}
+.app .card {
+  border-color: color-mix(in srgb, var(--surface) 70%, var(--line));
+}
+.dark .card {
+  border-color: var(--line);
+}
+.hero:not(.personal) .heroClock {
+  letter-spacing: -0.7px;
+  padding: 2px 14px 4px;
+  border: 1px solid #fff4;
+  backdrop-filter: blur(9px);
+  background: #eaf6ffd9;
+}
+.dark .hero:not(.personal) .heroClock {
+  background: #0d203dd6;
+  color: #edf5ff;
+  border-color: #ffffff26;
+}
+.heroClock span {
+  letter-spacing: 0;
+  margin-left: 2px;
+}
+.heroStats {
+  box-shadow: 0 3px 14px #234a840c;
+}
+.app .heroStats button:hover {
+  color: var(--brand);
+}
+.heroStats b,
+.miniTimer .digits {
+  font-variant-numeric: tabular-nums;
+}
+.app .summary {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.summary .between {
+  margin-top: auto;
+}
+.summary .link {
+  border-radius: 7px;
+  padding: 4px 7px;
+  background: color-mix(in srgb, var(--soft) 57%, var(--surface));
+  color: var(--sub);
+}
+.summary .link:hover {
+  background: var(--brand);
+  color: white;
+}
+.dark .summary .link {
+  background: var(--field);
+}
+.dark .pill:not(.life) {
+  background: color-mix(in srgb, currentColor 18%, var(--surface));
+}
+.dark .pill.dev {
+  color: #9fc2ff;
+}
+.dark .pill.fitness {
+  color: #7ae3c3;
+}
+.dark .pill.food {
+  color: #ffcb91;
+}
+.dark .pill.play {
+  color: #d0b0ff;
+}
+.dark .seg .on,
+.dark .link,
+.dark .bare,
+.dark .btn.light,
+.dark .planInfo b {
+  color: color-mix(in srgb, var(--brand) 45%, white);
+}
+.app .modal:focus {
+  outline: none;
+}
+.app .modal,
+.app .homeItems,
+.app .hours,
+#matches {
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+  scrollbar-color: color-mix(in srgb, var(--muted) 35%, transparent) transparent;
+}
+.app .home,
+.app .page {
+  animation: enterPage 0.17s ease-out;
+}
+@keyframes enterPage {
+  from {
+    opacity: 0.6;
+    translate: 0 3px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app *,
+  .app *::before,
+  .app *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+/* Daily agenda */
+.homePlan {
+  container-type: inline-size;
+}
+.homePlan .planInfo {
+  margin: 9px 0 5px;
+}
+.homePlan .track {
+  height: 4px;
+}
+.homePlan .track > div {
+  background: linear-gradient(90deg, var(--brand), color-mix(in srgb, var(--brand) 52%, #29dab2));
+}
+.weekStrip {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 5px;
+  margin: 13px 0 4px;
+}
+.weekStrip button {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 0;
+  position: relative;
+  border-radius: 10px;
+  font-variant-numeric: tabular-nums;
+}
+.weekStrip span {
+  font-size: 12px;
+  color: var(--muted);
+}
+.weekStrip b {
+  font-weight: 600;
+}
+.weekStrip i {
+  position: absolute;
+  bottom: 3px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+}
+.weekStrip .pending {
+  background: var(--brand);
+}
+.weekStrip .complete {
+  background: #1fbc91;
+}
+.weekStrip button:hover {
+  background: var(--field);
+}
+.weekStrip button[aria-pressed='true'] {
+  background: var(--brand);
+  color: #fff;
+  box-shadow: 0 3px 9px color-mix(in srgb, var(--brand) 20%, transparent);
+}
+.weekStrip [aria-pressed='true'] span {
+  color: #fffd;
+}
+.weekStrip [aria-pressed='true'] .pending,
+.weekStrip [aria-pressed='true'] .complete {
+  background: white;
+}
+.nowFlag {
+  color: var(--brand);
+  font-weight: 550;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.dark .nowFlag,
+.dark .hit[aria-selected='true'] > svg,
+.dark .tabs button.on,
+.dark .miniTimer .digits,
+.dark .inlineCapture .quicktask button {
+  color: color-mix(in srgb, var(--brand) 50%, white);
+}
+@media (max-width: 1300px) {
+  .padKey {
+    display: none;
+  }
+}
+.homePlan .firstTask {
+  padding: 10px 0;
+  gap: 4px;
+}
+.firstTask > svg {
+  height: 80px;
+}
+.homePlan .firstTask .btn {
+  margin-top: 6px;
+}
+.homePlan .homeItems {
+  max-height: 315px;
+  min-height: 118px;
+  scrollbar-gutter: stable;
+  padding: 7px 0;
+}
+.homePlan .expand svg {
+  transition: transform 0.18s;
+}
+.homePlan .expand[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+.homePlan .taskRow {
+  min-height: 52px;
+  position: relative;
+  gap: 11px;
+}
+.timelineRows .taskRow:not(:last-child)::before {
+  position: absolute;
+  content: '';
+  left: 72px;
+  top: calc(50% + 13px);
+  height: calc(100% - 26px);
+  border-left: 1px dashed color-mix(in srgb, var(--muted) 40%, transparent);
+}
+.timelineRows .taskTime {
+  display: grid;
+  min-width: 45px;
+  font-weight: 600;
+  color: var(--sub);
+  line-height: 1.3;
+}
+.timelineRows .taskTime small {
+  font-size: 11px;
+  margin-top: 2px;
+}
+.taskRow.working {
+  box-shadow: inset 3px 0 var(--brand);
+}
+.taskRow.working .taskName {
+  font-weight: 600;
+}
+.taskRow .check {
+  transition:
+    background 0.15s,
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+.taskRow .check:hover {
+  border-color: var(--brand);
+  box-shadow: 0 0 0 4px var(--tint);
+}
+.taskRow .check.on svg {
+  animation: popIn 0.18s ease;
+}
+@keyframes popIn {
+  from {
+    scale: 0.4;
+  }
+}
+.startHere {
+  width: 27px;
+  height: 27px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  background: var(--field);
+}
+.startHere:hover,
+.startHere.inProgress {
+  background: var(--brand);
+  color: white;
+}
+.taskRow .taskName span {
+  line-height: 1.65;
+}
+.hour .taskRow {
+  gap: 7px;
+}
+.hour .taskRow .taskTime {
+  display: block;
+  min-width: auto;
+  font-size: 11px;
+}
+.app .focusSelect select {
+  min-width: 0;
+  max-width: 70%;
+  text-overflow: ellipsis;
+}
+.pad:focus-within {
+  box-shadow:
+    0 0 0 2px var(--surface),
+    0 0 0 4px color-mix(in srgb, var(--brand) 32%, transparent);
+}
+.pad textarea::placeholder {
+  color: #82703e;
+}
+.pad button:not(.swatch) {
+  color: #645639;
+}
+.recent:hover span {
+  color: var(--brand);
+}
+.app .home .core {
+  margin: 8px 0 0;
+}
+@container (max-width:465px) {
+  .weekStrip button {
+    gap: 3px;
+  }
+  .homePlan .taskRow {
+    gap: 7px;
+  }
+  .timelineRows .taskRow:not(:last-child)::before {
+    left: 68px;
+  }
+  .homePlan .taskRow > small:not(.redText),
+  .homePlan .taskName small {
+    display: none;
+  }
+  .homePlan .section-head {
+    gap: 6px;
+  }
+  .homePlan .seg button {
+    padding-inline: 6px;
+  }
+}
+/* Search and quick capture */
+.modal:has(.findBox),
+.modal:has(.launchGrid) {
+  width: min(610px, 94vw);
+  padding: 22px 25px;
+}
+.modal:has(.findBox) > .between:first-child,
+.modal:has(.launchGrid) > .between:first-child {
+  margin-bottom: 13px;
+}
+.findBox,
+.capture {
+  display: grid;
+  gap: 13px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.queryLine,
+.capture .quicktask {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-radius: 13px;
+  padding: 10px 13px;
+  border: 1px solid var(--line);
+  background: var(--field);
+  color: var(--muted);
+  transition:
+    box-shadow 0.15s,
+    border-color 0.15s;
+}
+.queryLine:focus-within,
+.capture .quicktask:focus-within {
+  border-color: var(--brand);
+  box-shadow: 0 0 0 3px var(--tint);
+  color: var(--brand);
+}
+.queryLine input:not([type='checkbox']),
+.capture .quicktask input:not([type='checkbox']) {
+  flex: 1;
+  min-width: 0;
+  font-size: 15px;
+  height: 30px;
+  border: 0;
+  box-shadow: none;
+  background: none;
+  color: var(--ink);
+  padding: 0;
+}
+.filters,
+.findFooter {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.filters select,
+.filters input[type='date'],
+.capture select {
+  width: auto;
+  max-width: 40%;
+  font-size: 13px;
+  padding: 6px 10px;
+  height: 35px;
+}
+.filters .btn {
+  min-height: 34px;
+  padding: 5px 12px;
+  font-size: 13px;
+}
+.findLabel {
+  margin-top: 4px;
+}
+.findLabel kbd {
+  font-size: 11px;
+}
+#matches {
+  max-height: min(42vh, 405px);
+  overflow: auto;
+  margin: 0 -5px;
+}
+.hit {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: 12px;
+  min-height: 60px;
+}
+.hit:hover {
+  background: var(--field);
+}
+.hit[aria-selected='true'] {
+  background: var(--tint);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--brand) 18%, transparent);
+}
+.hit > svg {
+  color: var(--brand);
+  visibility: hidden;
+}
+.hit[aria-selected='true'] > svg {
+  visibility: visible;
+}
+.hitText {
+  display: grid;
+  gap: 3px;
+  flex: 1;
+  min-width: 0;
+}
+.hitText > * {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.hitText b {
+  font-weight: 550;
+}
+.hitMeta {
+  font-size: 12px;
+  text-align: right;
+  white-space: nowrap;
+}
+.hit mark {
+  background: #ffe8a4;
+  color: #564117;
+  border-radius: 3px;
+}
+.noHits {
+  display: grid;
+  gap: 7px;
+  text-align: center;
+  justify-items: center;
+  margin: 20px;
+  color: var(--sub);
+}
+.findFooter {
+  padding-top: 13px;
+  border-top: 1px solid var(--line);
+}
+.capture .quicktask {
+  margin: 0;
+}
+.captureHint {
+  font-size: 13px;
+  color: var(--sub);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.captureHint span,
+.conflictHint {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.conflictHint {
+  color: var(--sub);
+  padding: 6px 9px;
+  background: var(--tint);
+  border-radius: 8px;
+}
+.capture textarea {
+  min-height: 110px;
+  resize: vertical;
+}
+.inlineCapture {
+  margin: 14px 0 16px;
+  gap: 6px;
+}
+.inlineCapture .quicktask {
+  padding: 6px 10px;
+  gap: 6px;
+}
+.inlineCapture .quicktask button {
+  color: var(--brand);
+}
+.inlineCapture .quicktask input:not([type='checkbox']) {
+  font-size: 14px;
+}
+.launchGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 12px;
+}
+.launchGrid button {
+  display: flex;
+  gap: 6px;
+  font-size: 13px;
+  align-items: center;
+  flex-direction: column;
+  padding: 12px 2px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.launchGrid button:hover {
+  background: var(--field);
+  border-color: var(--brand);
+}
+.capture + .findLabel {
+  margin-top: 21px;
+  padding-top: 15px;
+  border-top: 1px solid var(--line);
+}
+@media (max-width: 1340px) {
+  .app .top {
+    gap: 9px;
+  }
+  .top .search {
+    margin-left: 4px;
+    width: clamp(202px, 22vw, 285px);
+    font-size: 12px;
+  }
+  .top:has(.timerBtn) .search kbd {
+    display: none;
+  }
+}
+@media (max-width: 1170px) {
+  .app .top .timerBtn {
+    display: inline-flex;
+  }
+  .app .top .search {
+    margin-left: 0;
+  }
+  .app .top .search kbd {
+    display: none;
+  }
+}
+@media (max-width: 1020px) {
+  .app .top .search {
+    font-size: 0;
+    width: 36px;
+    flex-shrink: 0;
+    padding: 0 9px;
+  }
+}
+@media (max-height: 810px) {
+  .app .top {
+    height: 57px;
+  }
+  .homePlan {
+    min-height: 378px;
+  }
+  .app .homePlan {
+    padding: 17px 20px;
+  }
+  .homePlan .firstTask > svg {
+    height: 62px;
+  }
+  .homePlan .firstTask {
+    gap: 2px;
+  }
+  .app .memoCard,
+  .app .miniTimer {
+    padding-block: 13px;
+  }
+  .home .pad {
+    margin: 10px 0 7px;
+  }
+}
+
+.dark .heroStats {
+  background: #112442c7;
+  border-color: #ffffff36;
+  color: #e4edff;
+}
+.dark .heroStats button + button {
+  border-color: #ffffff38;
+}
+.dark .heroStats svg {
+  filter: brightness(1.55);
+}
+.dark .hero:not(.personal):after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(100deg, #162f55a3, transparent 68%);
+  pointer-events: none;
+}
+.dark .heroStats button:hover {
+  color: #fff;
+}
+.dark .pad {
+  background-image: linear-gradient(#14213a1c, #14213a1c) !important;
+}
+.homeStack .miniTimer {
+  justify-content: center;
+  gap: 10px;
+}
+.homeStack .miniTimer .section-head {
+  margin-bottom: auto;
+}
+.homeStack .miniTimer .focusSelect {
+  margin-top: auto;
+}
+.homeStack .miniTimer > small {
+  overflow-wrap: anywhere;
+}
+.app .top .search:focus-visible,
+.launchGrid button:focus-visible {
+  outline-offset: 1px;
+}

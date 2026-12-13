@@ -22,6 +22,30 @@ import {
   Undo2,
 } from 'lucide-react'
 import { day, at, shift, weekday, modules } from './shared.mjs'
+// Synchronize to wall time after sleep, without rendering all nine pages on each second.
+export function useClock(enabled = true, interval = 1000) {
+  const [, render] = React.useReducer((n) => n + 1, 0)
+  useEffect(() => {
+    if (!enabled) return
+    let task
+    const next = () => {
+      clearTimeout(task)
+      if (!document.hidden || interval >= 5000)
+        task = setTimeout(tick, interval - (Date.now() % interval) + 8)
+    }
+    const tick = () => {
+      render()
+      next()
+    }
+    next()
+    document.addEventListener('visibilitychange', tick)
+    return () => {
+      clearTimeout(task)
+      document.removeEventListener('visibilitychange', tick)
+    }
+  }, [enabled, interval])
+  return Date.now()
+}
 export const C = React.createContext({})
 export const useApp = () => useContext(C)
 export const pages = [
@@ -176,9 +200,45 @@ export function Empty({ title, desc, action, icon: Icon = Inbox }) {
   )
 }
 export function Modal({ name, close, children, wide = false, side = false }) {
+  const container = useRef()
+  useEffect(() => {
+    const panel = container.current
+    if (!panel.contains(document.activeElement)) panel.focus({ preventScroll: true })
+    const previous = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      document.body.style.overflow = previous
+    }
+  }, [])
   useEffect(() => {
     const h = (e) => {
-      if (e.key === 'Escape') close()
+      if (e.defaultPrevented || e.isComposing || document.querySelector('dialog[open]')) return
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        close()
+      }
+      if (e.key === 'Tab') {
+        const entries = [
+          ...container.current.querySelectorAll(
+            'button:not(:disabled),input:not(:disabled),textarea:not(:disabled),a[href],select:not(:disabled),summary,[tabindex="0"]',
+          ),
+        ].filter((el) => el.getClientRects().length)
+        const i = entries.indexOf(document.activeElement)
+        if (entries.length && (i < 0 || (e.shiftKey ? i === 0 : i === entries.length - 1))) {
+          e.preventDefault()
+          ;(e.shiftKey ? entries.at(-1) : entries[0]).focus()
+        }
+      }
+      if (e.ctrlKey && e.key === 'Enter' && e.target.form && !e.target.closest('.capture')) {
+        const form = e.target.form
+        if (
+          form.closest('.modal') === container.current &&
+          form.querySelector('button:not([type]),button[type="submit"]')
+        ) {
+          e.preventDefault()
+          form.requestSubmit()
+        }
+      }
     }
     window.addEventListener('keydown', h)
     return () => window.removeEventListener('keydown', h)
@@ -190,7 +250,14 @@ export function Modal({ name, close, children, wide = false, side = false }) {
         if (e.target === e.currentTarget) close()
       }}
     >
-      <section role="dialog" aria-label={name} className={'modal ' + (wide ? 'wide' : '')}>
+      <section
+        ref={container}
+        tabIndex={-1}
+        aria-modal="true"
+        role="dialog"
+        aria-label={name}
+        className={'modal ' + (wide ? 'wide' : '')}
+      >
         <div className="between">
           <h2>{name}</h2>
           <Small title="关闭" icon={X} onClick={close} />
