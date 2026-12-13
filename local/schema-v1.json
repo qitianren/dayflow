@@ -1,0 +1,3241 @@
+{
+  "name": "Dayflow",
+  "version": 1,
+  "description": "逻辑结构设计，非运行数据库。各表 id 均为必填 TEXT 主键，引用目标均为主键。",
+  "tables": [
+    {
+      "group": "基础与共用记录",
+      "name": "migrations",
+      "description": "结构版本及升级记录",
+      "fields": [
+        {
+          "name": "id",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "version",
+          "type": "INTEGER",
+          "nullable": false
+        },
+        {
+          "name": "checksum",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "applied_ms",
+          "type": "INTEGER",
+          "nullable": false
+        }
+      ],
+      "unique": [
+        "version"
+      ],
+      "checks": [
+        "version>0"
+      ],
+      "indexes": []
+    },
+    {
+      "group": "基础与共用记录",
+      "name": "settings",
+      "description": "个人资料、主题、时间规则、模块偏好与模板",
+      "fields": [
+        {
+          "name": "id",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "scope",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "key",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "value_json",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "rev",
+          "type": "INTEGER",
+          "nullable": false
+        },
+        {
+          "name": "updated_ms",
+          "type": "INTEGER",
+          "nullable": false
+        }
+      ],
+      "unique": [
+        "scope,key"
+      ],
+      "checks": [
+        "rev>0",
+        "json_valid(value_json)=1"
+      ],
+      "indexes": []
+    },
+    {
+      "group": "基础与共用记录",
+      "name": "layout_assets",
+      "description": "布局与壁纸音频引用",
+      "fields": [
+        {
+          "name": "id",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "layout",
+          "type": "TEXT",
+          "nullable": false,
+          "ref": "layouts"
+        },
+        {
+          "name": "asset",
+          "type": "TEXT",
+          "nullable": false,
+          "ref": "assets"
+        },
+        {
+          "name": "role",
+          "type": "TEXT",
+          "nullable": false
+        }
+      ],
+      "unique": [
+        "layout,asset,role"
+      ],
+      "checks": [],
+      "indexes": [
+        "asset"
+      ]
+    },
+    {
+      "group": "基础与共用记录",
+      "name": "layouts",
+      "description": "首页预设与组件网格",
+      "fields": [
+        {
+          "name": "id",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "name",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "mode",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "grid_json",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "background",
+          "type": "TEXT",
+          "nullable": true,
+          "ref": "assets"
+        },
+        {
+          "name": "rev",
+          "type": "INTEGER",
+          "nullable": false
+        }
+      ],
+      "unique": [
+        "name"
+      ],
+      "checks": [
+        "rev>0",
+        "json_valid(grid_json)=1"
+      ],
+      "indexes": []
+    },
+    {
+      "group": "基础与共用记录",
+      "name": "objects",
+      "description": "可独立引用和回收的对象",
+      "fields": [
+        {
+          "name": "id",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "kind",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "title",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "created_ms",
+          "type": "INTEGER",
+          "nullable": false
+        },
+        {
+          "name": "updated_ms",
+          "type": "INTEGER",
+          "nullable": false
+        },
+        {
+          "name": "rev",
+          "type": "INTEGER",
+          "nullable": false
+        },
+        {
+          "name": "deleted_ms",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "lock_scope",
+          "type": "TEXT",
+          "nullable": true
+        }
+      ],
+      "unique": [],
+      "checks": [
+        "rev>0"
+      ],
+      "indexes": [
+        "kind,deleted_ms,updated_ms"
+      ]
+    },
+    {
+      "group": "基础与共用记录",
+      "name": "links",
+      "description": "关联、双向引用与来源",
+      "fields": [
+        {
+          "name": "id",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "src",
+          "type": "TEXT",
+          "nullable": false,
+          "ref": "objects"
+        },
+        {
+          "name": "dst",
+          "type": "TEXT",
+          "nullable": false,
+          "ref": "objects"
+        },
+        {
+          "name": "relation",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "anchor",
+          "type": "TEXT",
+          "nullable": false
+        }
+      ],
+      "unique": [
+        "src,dst,relation,anchor"
+      ],
+      "checks": [
+        "src<>dst"
+      ],
+      "indexes": [
+        "dst,relation"
+      ]
+    },
+    {
+      "group": "基础与共用记录",
+      "name": "tags",
+      "description": "分类、颜色与标签",
+      "fields": [
+        {
+          "name": "id",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "scope",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "name",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "color",
+          "type": "TEXT",
+          "nullable": true
+        }
+      ],
+      "unique": [
+        "scope,name"
+      ],
+      "checks": [],
+      "indexes": []
+    },
+    {
+      "group": "基础与共用记录",
+      "name": "taggings",
+      "description": "对象标签",
+      "fields": [
+        {
+          "name": "id",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "owner",
+          "type": "TEXT",
+          "nullable": false,
+          "ref": "objects"
+        },
+        {
+          "name": "tag",
+          "type": "TEXT",
+          "nullable": false,
+          "ref": "tags"
+        }
+      ],
+      "unique": [
+        "owner,tag"
+      ],
+      "checks": [],
+      "indexes": []
+    },
+    {
+      "group": "基础与共用记录",
+      "name": "assets",
+      "description": "不可变文件登记",
+      "fields": [
+        {
+          "name": "id",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "hash",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "bytes",
+          "type": "INTEGER",
+          "nullable": false
+        },
+        {
+          "name": "mime",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "storage_key",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "state",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "created_ms",
+          "type": "INTEGER",
+          "nullable": false
+        }
+      ],
+      "unique": [
+        "storage_key"
+      ],
+      "checks": [
+        "bytes>=0",
+        "state IN ('ready','missing','retired')"
+      ],
+      "indexes": [
+        "hash"
+      ]
+    },
+    {
+      "group": "基础与共用记录",
+      "name": "asset_refs",
+      "description": "附件及历史版本引用",
+      "fields": [
+        {
+          "name": "id",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "owner",
+          "type": "TEXT",
+          "nullable": true,
+          "ref": "objects"
+        },
+        {
+          "name": "version",
+          "type": "TEXT",
+          "nullable": true,
+          "ref": "note_versions"
+        },
+        {
+          "name": "setting",
+          "type": "TEXT",
+          "nullable": true,
+          "ref": "settings"
+        },
+        {
+          "name": "asset",
+          "type": "TEXT",
+          "nullable": false,
+          "ref": "assets"
+        },
+        {
+          "name": "role",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "ordinal",
+          "type": "INTEGER",
+          "nullable": false
+        },
+        {
+          "name": "display_name",
+          "type": "TEXT",
+          "nullable": false
+        }
+      ],
+      "unique": [],
+      "checks": [
+        "(owner IS NOT NULL)+(version IS NOT NULL)+(setting IS NOT NULL)=1"
+      ],
+      "indexes": [
+        "asset",
+        "owner,role",
+        "version",
+        "setting"
+      ]
+    },
+    {
+      "group": "基础与共用记录",
+      "name": "drafts",
+      "description": "未提交内容与异常退出恢复",
+      "fields": [
+        {
+          "name": "id",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "editor_key",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "owner",
+          "type": "TEXT",
+          "nullable": true,
+          "ref": "objects"
+        },
+        {
+          "name": "base_rev",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "payload_json",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "saved_ms",
+          "type": "INTEGER",
+          "nullable": false
+        }
+      ],
+      "unique": [
+        "editor_key"
+      ],
+      "checks": [
+        "json_valid(payload_json)=1"
+      ],
+      "indexes": []
+    },
+    {
+      "group": "基础与共用记录",
+      "name": "draft_assets",
+      "description": "草稿中的未提交附件",
+      "fields": [
+        {
+          "name": "id",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "draft",
+          "type": "TEXT",
+          "nullable": false,
+          "ref": "drafts"
+        },
+        {
+          "name": "asset",
+          "type": "TEXT",
+          "nullable": false,
+          "ref": "assets"
+        }
+      ],
+      "unique": [
+        "draft,asset"
+      ],
+      "checks": [],
+      "indexes": [
+        "asset"
+      ]
+    },
+    {
+      "group": "基础与共用记录",
+      "name": "requests",
+      "description": "写入去重与原结果定位",
+      "fields": [
+        {
+          "name": "id",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "request_key",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "payload_hash",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "result_json",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "commit_ms",
+          "type": "INTEGER",
+          "nullable": false
+        }
+      ],
+      "unique": [
+        "request_key"
+      ],
+      "checks": [
+        "json_valid(result_json)=1"
+      ],
+      "indexes": []
+    },
+    {
+      "group": "基础与共用记录",
+      "name": "changes",
+      "description": "提交后刷新与撤销依据",
+      "fields": [
+        {
+          "name": "id",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "seq",
+          "type": "INTEGER",
+          "nullable": false
+        },
+        {
+          "name": "request",
+          "type": "TEXT",
+          "nullable": false,
+          "ref": "requests"
+        },
+        {
+          "name": "target",
+          "type": "TEXT",
+          "nullable": true,
+          "ref": "objects"
+        },
+        {
+          "name": "kind",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "before_rev",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "after_rev",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "undo_json",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "at_ms",
+          "type": "INTEGER",
+          "nullable": false
+        }
+      ],
+      "unique": [
+        "seq"
+      ],
+      "checks": [
+        "seq>0",
+        "json_valid(undo_json)=1"
+      ],
+      "indexes": [
+        "target,at_ms"
+      ]
+    },
+    {
+      "group": "基础与共用记录",
+      "name": "jobs",
+      "description": "跨日处理、周期生成和提醒的执行历史",
+      "fields": [
+        {
+          "name": "id",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "kind",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "scope",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "period",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "state",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "due_ms",
+          "type": "INTEGER",
+          "nullable": false
+        },
+        {
+          "name": "finished_ms",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "detail_json",
+          "type": "TEXT",
+          "nullable": false
+        }
+      ],
+      "unique": [
+        "kind,scope,period"
+      ],
+      "checks": [
+        "state IN ('pending','running','done','failed','skipped')",
+        "json_valid(detail_json)=1"
+      ],
+      "indexes": [
+        "state,due_ms"
+      ]
+    },
+    {
+      "group": "基础与共用记录",
+      "name": "notices",
+      "description": "待提醒、已读与稍后提醒",
+      "fields": [
+        {
+          "name": "id",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "owner",
+          "type": "TEXT",
+          "nullable": true,
+          "ref": "objects"
+        },
+        {
+          "name": "occurrence",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "reason",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "due_ms",
+          "type": "INTEGER",
+          "nullable": false
+        },
+        {
+          "name": "read_ms",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "snooze_ms",
+          "type": "INTEGER",
+          "nullable": true
+        }
+      ],
+      "unique": [
+        "occurrence,reason"
+      ],
+      "checks": [],
+      "indexes": [
+        "read_ms,due_ms"
+      ]
+    },
+    {
+      "group": "基础与共用记录",
+      "name": "backups",
+      "description": "备份目录索引，按文件清单可重建",
+      "fields": [
+        {
+          "name": "id",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "kind",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "location",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "status",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "started_ms",
+          "type": "INTEGER",
+          "nullable": false
+        },
+        {
+          "name": "finished_ms",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "digest",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "bytes",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "detail_json",
+          "type": "TEXT",
+          "nullable": false
+        }
+      ],
+      "unique": [
+        "location"
+      ],
+      "checks": [
+        "bytes IS NULL OR bytes>=0",
+        "json_valid(detail_json)=1"
+      ],
+      "indexes": [
+        "kind,status,finished_ms"
+      ]
+    },
+    {
+      "group": "统一安排、计时与习惯",
+      "name": "series",
+      "description": "重复规则与来源周期",
+      "fields": [
+        {
+          "name": "id",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "owner",
+          "type": "TEXT",
+          "nullable": true,
+          "ref": "objects"
+        },
+        {
+          "name": "rule_json",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "timezone",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "starts_day",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "ends_day",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "policy",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "rev",
+          "type": "INTEGER",
+          "nullable": false
+        }
+      ],
+      "unique": [],
+      "checks": [
+        "ends_day IS NULL OR ends_day>=starts_day",
+        "json_valid(rule_json)=1"
+      ],
+      "indexes": []
+    },
+    {
+      "group": "统一安排、计时与习惯",
+      "name": "tasks",
+      "description": "每个可执行事项的唯一状态",
+      "fields": [
+        {
+          "name": "id",
+          "type": "TEXT",
+          "nullable": false,
+          "ref": "objects"
+        },
+        {
+          "name": "module",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "detail_json",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "parent",
+          "type": "TEXT",
+          "nullable": true,
+          "ref": "tasks"
+        },
+        {
+          "name": "series",
+          "type": "TEXT",
+          "nullable": true,
+          "ref": "series"
+        },
+        {
+          "name": "slot",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "state",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "priority",
+          "type": "INTEGER",
+          "nullable": false
+        },
+        {
+          "name": "important",
+          "type": "INTEGER",
+          "nullable": false
+        },
+        {
+          "name": "urgent",
+          "type": "INTEGER",
+          "nullable": false
+        },
+        {
+          "name": "due_ms",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "estimate_min",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "completed_ms",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "rule_override",
+          "type": "TEXT",
+          "nullable": true
+        }
+      ],
+      "unique": [
+        "series,slot"
+      ],
+      "checks": [
+        "(series IS NULL)=(slot IS NULL)",
+        "state IN ('todo','doing','verify','done','skipped','cancelled')",
+        "(state='done')=(completed_ms IS NOT NULL)",
+        "priority BETWEEN 0 AND 3",
+        "important IN (0,1)",
+        "urgent IN (0,1)",
+        "estimate_min IS NULL OR estimate_min>0",
+        "parent IS NULL OR parent<>id",
+        "json_valid(detail_json)=1"
+      ],
+      "indexes": [
+        "module,state,due_ms",
+        "parent"
+      ]
+    },
+    {
+      "group": "统一安排、计时与习惯",
+      "name": "plans",
+      "description": "执行排期与历史日期",
+      "fields": [
+        {
+          "name": "id",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "task",
+          "type": "TEXT",
+          "nullable": false,
+          "ref": "tasks"
+        },
+        {
+          "name": "day",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "start_ms",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "end_ms",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "status",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "core_rank",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "position",
+          "type": "INTEGER",
+          "nullable": false
+        },
+        {
+          "name": "prior",
+          "type": "TEXT",
+          "nullable": true,
+          "ref": "plans"
+        },
+        {
+          "name": "reason",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "changed_ms",
+          "type": "INTEGER",
+          "nullable": false
+        }
+      ],
+      "unique": [],
+      "checks": [
+        "status IN ('current','moved','removed','skipped','cancelled')",
+        "core_rank IS NULL OR core_rank BETWEEN 1 AND 3",
+        "end_ms IS NULL OR (start_ms IS NOT NULL AND end_ms>start_ms)"
+      ],
+      "indexes": [
+        "day,status,start_ms",
+        "task,day"
+      ]
+    },
+    {
+      "group": "统一安排、计时与习惯",
+      "name": "dependencies",
+      "description": "前置任务",
+      "fields": [
+        {
+          "name": "id",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "task",
+          "type": "TEXT",
+          "nullable": false,
+          "ref": "tasks"
+        },
+        {
+          "name": "requires",
+          "type": "TEXT",
+          "nullable": false,
+          "ref": "tasks"
+        }
+      ],
+      "unique": [
+        "task,requires"
+      ],
+      "checks": [
+        "task<>requires"
+      ],
+      "indexes": [
+        "requires"
+      ]
+    },
+    {
+      "group": "统一安排、计时与习惯",
+      "name": "settlements",
+      "description": "逐项收尾决策",
+      "fields": [
+        {
+          "name": "id",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "plan",
+          "type": "TEXT",
+          "nullable": false,
+          "ref": "plans"
+        },
+        {
+          "name": "source_day",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "action",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "via",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "target",
+          "type": "TEXT",
+          "nullable": true,
+          "ref": "plans"
+        },
+        {
+          "name": "job",
+          "type": "TEXT",
+          "nullable": true,
+          "ref": "jobs"
+        },
+        {
+          "name": "at_ms",
+          "type": "INTEGER",
+          "nullable": false
+        },
+        {
+          "name": "reversed_ms",
+          "type": "INTEGER",
+          "nullable": true
+        }
+      ],
+      "unique": [],
+      "checks": [
+        "via IN ('manual','auto')"
+      ],
+      "indexes": [
+        "source_day,action"
+      ]
+    },
+    {
+      "group": "统一安排、计时与习惯",
+      "name": "sessions",
+      "description": "关联任务的专注、手动工时或娱乐计时",
+      "fields": [
+        {
+          "name": "id",
+          "type": "TEXT",
+          "nullable": false,
+          "ref": "objects"
+        },
+        {
+          "name": "task",
+          "type": "TEXT",
+          "nullable": true,
+          "ref": "tasks"
+        },
+        {
+          "name": "project",
+          "type": "TEXT",
+          "nullable": true,
+          "ref": "projects"
+        },
+        {
+          "name": "game",
+          "type": "TEXT",
+          "nullable": true,
+          "ref": "games"
+        },
+        {
+          "name": "kind",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "mode",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "status",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "round",
+          "type": "INTEGER",
+          "nullable": false
+        },
+        {
+          "name": "config_json",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "outcome",
+          "type": "TEXT",
+          "nullable": true
+        }
+      ],
+      "unique": [],
+      "checks": [
+        "status IN ('running','paused','finished','review')",
+        "round>0",
+        "json_valid(config_json)=1"
+      ],
+      "indexes": [
+        "task",
+        "project",
+        "game"
+      ]
+    },
+    {
+      "group": "统一安排、计时与习惯",
+      "name": "segments",
+      "description": "暂停、休息与实际投入的时间段",
+      "fields": [
+        {
+          "name": "id",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "session",
+          "type": "TEXT",
+          "nullable": false,
+          "ref": "sessions"
+        },
+        {
+          "name": "phase",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "start_ms",
+          "type": "INTEGER",
+          "nullable": false
+        },
+        {
+          "name": "end_ms",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "reason",
+          "type": "TEXT",
+          "nullable": true
+        }
+      ],
+      "unique": [
+        "session,start_ms"
+      ],
+      "checks": [
+        "end_ms IS NULL OR end_ms>start_ms",
+        "phase IN ('focus','work','play','break','pause')"
+      ],
+      "indexes": [
+        "start_ms,end_ms"
+      ]
+    },
+    {
+      "group": "统一安排、计时与习惯",
+      "name": "habits",
+      "description": "七类习惯目标与关联指标",
+      "fields": [
+        {
+          "name": "id",
+          "type": "TEXT",
+          "nullable": false,
+          "ref": "objects"
+        },
+        {
+          "name": "type",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "unit",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "metric",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "schedule_json",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "target_json",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "active_from",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "active_to",
+          "type": "TEXT",
+          "nullable": true
+        }
+      ],
+      "unique": [],
+      "checks": [
+        "active_to IS NULL OR active_to>=active_from",
+        "json_valid(schedule_json)=1",
+        "json_valid(target_json)=1"
+      ],
+      "indexes": []
+    },
+    {
+      "group": "统一安排、计时与习惯",
+      "name": "habit_events",
+      "description": "手动与来源证据",
+      "fields": [
+        {
+          "name": "id",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "habit",
+          "type": "TEXT",
+          "nullable": false,
+          "ref": "habits"
+        },
+        {
+          "name": "day",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "source_key",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "value",
+          "type": "REAL",
+          "nullable": true
+        },
+        {
+          "name": "note",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "at_ms",
+          "type": "INTEGER",
+          "nullable": false
+        },
+        {
+          "name": "revoked_ms",
+          "type": "INTEGER",
+          "nullable": true
+        }
+      ],
+      "unique": [
+        "habit,source_key"
+      ],
+      "checks": [],
+      "indexes": [
+        "habit,day"
+      ]
+    },
+    {
+      "group": "统一安排、计时与习惯",
+      "name": "habit_results",
+      "description": "按周期生成的可重算结果",
+      "fields": [
+        {
+          "name": "id",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "habit",
+          "type": "TEXT",
+          "nullable": false,
+          "ref": "habits"
+        },
+        {
+          "name": "cycle",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "state",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "progress",
+          "type": "REAL",
+          "nullable": true
+        },
+        {
+          "name": "rule_json",
+          "type": "TEXT",
+          "nullable": false
+        }
+      ],
+      "unique": [
+        "habit,cycle"
+      ],
+      "checks": [
+        "json_valid(rule_json)=1"
+      ],
+      "indexes": []
+    },
+    {
+      "group": "统一安排、计时与习惯",
+      "name": "achievements",
+      "description": "个人里程碑、徽章与奖励",
+      "fields": [
+        {
+          "name": "id",
+          "type": "TEXT",
+          "nullable": false,
+          "ref": "objects"
+        },
+        {
+          "name": "habit",
+          "type": "TEXT",
+          "nullable": true,
+          "ref": "habits"
+        },
+        {
+          "name": "award_key",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "earned_day",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "detail_json",
+          "type": "TEXT",
+          "nullable": false
+        }
+      ],
+      "unique": [
+        "award_key"
+      ],
+      "checks": [
+        "json_valid(detail_json)=1"
+      ],
+      "indexes": []
+    },
+    {
+      "group": "便签与内容",
+      "name": "folders",
+      "description": "便签多级文件夹",
+      "fields": [
+        {
+          "name": "id",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "parent",
+          "type": "TEXT",
+          "nullable": true,
+          "ref": "folders"
+        },
+        {
+          "name": "name",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "position",
+          "type": "INTEGER",
+          "nullable": false
+        }
+      ],
+      "unique": [
+        "parent,name"
+      ],
+      "checks": [
+        "parent IS NULL OR parent<>id"
+      ],
+      "indexes": []
+    },
+    {
+      "group": "便签与内容",
+      "name": "notes",
+      "description": "正文与版本号",
+      "fields": [
+        {
+          "name": "id",
+          "type": "TEXT",
+          "nullable": false,
+          "ref": "objects"
+        },
+        {
+          "name": "folder",
+          "type": "TEXT",
+          "nullable": true,
+          "ref": "folders"
+        },
+        {
+          "name": "body_json",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "format",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "content_rev",
+          "type": "INTEGER",
+          "nullable": false
+        },
+        {
+          "name": "pinned",
+          "type": "INTEGER",
+          "nullable": false
+        },
+        {
+          "name": "starred",
+          "type": "INTEGER",
+          "nullable": false
+        },
+        {
+          "name": "archived_ms",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "color",
+          "type": "TEXT",
+          "nullable": true
+        }
+      ],
+      "unique": [],
+      "checks": [
+        "content_rev>0",
+        "pinned IN (0,1)",
+        "starred IN (0,1)",
+        "json_valid(body_json)=1"
+      ],
+      "indexes": [
+        "folder,archived_ms"
+      ]
+    },
+    {
+      "group": "便签与内容",
+      "name": "note_versions",
+      "description": "历史快照",
+      "fields": [
+        {
+          "name": "id",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "note",
+          "type": "TEXT",
+          "nullable": false,
+          "ref": "notes"
+        },
+        {
+          "name": "number",
+          "type": "INTEGER",
+          "nullable": false
+        },
+        {
+          "name": "title",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "body_json",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "at_ms",
+          "type": "INTEGER",
+          "nullable": false
+        }
+      ],
+      "unique": [
+        "note,number"
+      ],
+      "checks": [
+        "number>0",
+        "json_valid(body_json)=1"
+      ],
+      "indexes": []
+    },
+    {
+      "group": "便签与内容",
+      "name": "canvases",
+      "description": "画布视口与分组",
+      "fields": [
+        {
+          "name": "id",
+          "type": "TEXT",
+          "nullable": false,
+          "ref": "objects"
+        },
+        {
+          "name": "view_json",
+          "type": "TEXT",
+          "nullable": false
+        }
+      ],
+      "unique": [],
+      "checks": [
+        "json_valid(view_json)=1"
+      ],
+      "indexes": []
+    },
+    {
+      "group": "便签与内容",
+      "name": "canvas_nodes",
+      "description": "画布中的引用与坐标",
+      "fields": [
+        {
+          "name": "id",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "canvas",
+          "type": "TEXT",
+          "nullable": false,
+          "ref": "canvases"
+        },
+        {
+          "name": "note",
+          "type": "TEXT",
+          "nullable": false,
+          "ref": "notes"
+        },
+        {
+          "name": "x",
+          "type": "REAL",
+          "nullable": false
+        },
+        {
+          "name": "y",
+          "type": "REAL",
+          "nullable": false
+        },
+        {
+          "name": "width",
+          "type": "REAL",
+          "nullable": false
+        },
+        {
+          "name": "height",
+          "type": "REAL",
+          "nullable": false
+        },
+        {
+          "name": "group_key",
+          "type": "TEXT",
+          "nullable": true
+        }
+      ],
+      "unique": [
+        "canvas,note"
+      ],
+      "checks": [
+        "width>0 AND height>0"
+      ],
+      "indexes": [
+        "note"
+      ]
+    },
+    {
+      "group": "便签与内容",
+      "name": "canvas_edges",
+      "description": "画布手动连线",
+      "fields": [
+        {
+          "name": "id",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "src",
+          "type": "TEXT",
+          "nullable": false,
+          "ref": "canvas_nodes"
+        },
+        {
+          "name": "dst",
+          "type": "TEXT",
+          "nullable": false,
+          "ref": "canvas_nodes"
+        },
+        {
+          "name": "label",
+          "type": "TEXT",
+          "nullable": true
+        }
+      ],
+      "unique": [
+        "src,dst"
+      ],
+      "checks": [
+        "src<>dst"
+      ],
+      "indexes": [
+        "dst"
+      ]
+    },
+    {
+      "group": "开发工作",
+      "name": "projects",
+      "description": "多项目",
+      "fields": [
+        {
+          "name": "id",
+          "type": "TEXT",
+          "nullable": false,
+          "ref": "objects"
+        },
+        {
+          "name": "description",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "state",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "target_day",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "archived_ms",
+          "type": "INTEGER",
+          "nullable": true
+        }
+      ],
+      "unique": [],
+      "checks": [],
+      "indexes": []
+    },
+    {
+      "group": "开发工作",
+      "name": "milestones",
+      "description": "项目阶段与版本发布",
+      "fields": [
+        {
+          "name": "id",
+          "type": "TEXT",
+          "nullable": false,
+          "ref": "objects"
+        },
+        {
+          "name": "project",
+          "type": "TEXT",
+          "nullable": false,
+          "ref": "projects"
+        },
+        {
+          "name": "kind",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "code",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "target_day",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "published_ms",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "detail_json",
+          "type": "TEXT",
+          "nullable": false
+        }
+      ],
+      "unique": [
+        "project,kind,code"
+      ],
+      "checks": [
+        "kind IN ('milestone','release')",
+        "json_valid(detail_json)=1"
+      ],
+      "indexes": []
+    },
+    {
+      "group": "开发工作",
+      "name": "work_items",
+      "description": "任务、需求与缺陷扩展",
+      "fields": [
+        {
+          "name": "id",
+          "type": "TEXT",
+          "nullable": false,
+          "ref": "tasks"
+        },
+        {
+          "name": "project",
+          "type": "TEXT",
+          "nullable": false,
+          "ref": "projects"
+        },
+        {
+          "name": "kind",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "milestone",
+          "type": "TEXT",
+          "nullable": true,
+          "ref": "milestones"
+        },
+        {
+          "name": "release",
+          "type": "TEXT",
+          "nullable": true,
+          "ref": "milestones"
+        },
+        {
+          "name": "severity",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "detail_json",
+          "type": "TEXT",
+          "nullable": false
+        }
+      ],
+      "unique": [],
+      "checks": [
+        "kind IN ('task','bug','requirement')",
+        "json_valid(detail_json)=1"
+      ],
+      "indexes": [
+        "project,kind",
+        "milestone",
+        "release"
+      ]
+    },
+    {
+      "group": "开发工作",
+      "name": "dev_logs",
+      "description": "开发日志与当天成果",
+      "fields": [
+        {
+          "name": "id",
+          "type": "TEXT",
+          "nullable": false,
+          "ref": "objects"
+        },
+        {
+          "name": "project",
+          "type": "TEXT",
+          "nullable": false,
+          "ref": "projects"
+        },
+        {
+          "name": "task",
+          "type": "TEXT",
+          "nullable": true,
+          "ref": "tasks"
+        },
+        {
+          "name": "day",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "body_json",
+          "type": "TEXT",
+          "nullable": false
+        }
+      ],
+      "unique": [],
+      "checks": [
+        "json_valid(body_json)=1"
+      ],
+      "indexes": [
+        "project,day"
+      ]
+    },
+    {
+      "group": "开发工作",
+      "name": "project_materials",
+      "description": "项目资料、代码和链接",
+      "fields": [
+        {
+          "name": "id",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "project",
+          "type": "TEXT",
+          "nullable": false,
+          "ref": "projects"
+        },
+        {
+          "name": "kind",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "name",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "note",
+          "type": "TEXT",
+          "nullable": true,
+          "ref": "notes"
+        },
+        {
+          "name": "language",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "content",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "url",
+          "type": "TEXT",
+          "nullable": true
+        }
+      ],
+      "unique": [],
+      "checks": [
+        "kind IN ('note','snippet','link')"
+      ],
+      "indexes": [
+        "project,kind"
+      ]
+    },
+    {
+      "group": "健身",
+      "name": "exercises",
+      "description": "动作库",
+      "fields": [
+        {
+          "name": "id",
+          "type": "TEXT",
+          "nullable": false,
+          "ref": "objects"
+        },
+        {
+          "name": "category",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "unit",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "muscles_json",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "equipment",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "instructions",
+          "type": "TEXT",
+          "nullable": true
+        }
+      ],
+      "unique": [],
+      "checks": [
+        "json_valid(muscles_json)=1"
+      ],
+      "indexes": []
+    },
+    {
+      "group": "健身",
+      "name": "routines",
+      "description": "训练模板与循环",
+      "fields": [
+        {
+          "name": "id",
+          "type": "TEXT",
+          "nullable": false,
+          "ref": "objects"
+        },
+        {
+          "name": "version",
+          "type": "INTEGER",
+          "nullable": false
+        },
+        {
+          "name": "content_json",
+          "type": "TEXT",
+          "nullable": false
+        }
+      ],
+      "unique": [],
+      "checks": [
+        "version>0",
+        "json_valid(content_json)=1"
+      ],
+      "indexes": []
+    },
+    {
+      "group": "健身",
+      "name": "workouts",
+      "description": "一次训练及其核对状态",
+      "fields": [
+        {
+          "name": "id",
+          "type": "TEXT",
+          "nullable": false,
+          "ref": "objects"
+        },
+        {
+          "name": "task",
+          "type": "TEXT",
+          "nullable": true,
+          "ref": "tasks"
+        },
+        {
+          "name": "routine",
+          "type": "TEXT",
+          "nullable": true,
+          "ref": "routines"
+        },
+        {
+          "name": "day",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "started_ms",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "ended_ms",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "snapshot_json",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "actual_sec",
+          "type": "INTEGER",
+          "nullable": true
+        }
+      ],
+      "unique": [
+        "task"
+      ],
+      "checks": [
+        "actual_sec IS NULL OR actual_sec>=0",
+        "ended_ms IS NULL OR started_ms IS NULL OR ended_ms>=started_ms",
+        "json_valid(snapshot_json)=1"
+      ],
+      "indexes": [
+        "day"
+      ]
+    },
+    {
+      "group": "健身",
+      "name": "exercise_sets",
+      "description": "实际动作、力量组与有氧记录",
+      "fields": [
+        {
+          "name": "id",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "workout",
+          "type": "TEXT",
+          "nullable": false,
+          "ref": "workouts"
+        },
+        {
+          "name": "exercise",
+          "type": "TEXT",
+          "nullable": false,
+          "ref": "exercises"
+        },
+        {
+          "name": "ordinal",
+          "type": "INTEGER",
+          "nullable": false
+        },
+        {
+          "name": "reps",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "load_g",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "side_factor",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "duration_s",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "distance_m",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "confirmed_ms",
+          "type": "INTEGER",
+          "nullable": true
+        }
+      ],
+      "unique": [
+        "workout,ordinal"
+      ],
+      "checks": [
+        "reps IS NULL OR reps>=0",
+        "load_g IS NULL OR load_g>=0",
+        "side_factor IS NULL OR side_factor IN (1,2)",
+        "duration_s IS NULL OR duration_s>=0",
+        "distance_m IS NULL OR distance_m>=0"
+      ],
+      "indexes": [
+        "exercise,confirmed_ms"
+      ]
+    },
+    {
+      "group": "健身",
+      "name": "measurements",
+      "description": "体重、围度与照片比对",
+      "fields": [
+        {
+          "name": "id",
+          "type": "TEXT",
+          "nullable": false,
+          "ref": "objects"
+        },
+        {
+          "name": "day",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "measured_ms",
+          "type": "INTEGER",
+          "nullable": false
+        },
+        {
+          "name": "height_mm",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "weight_g",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "fat_bp",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "girths_json",
+          "type": "TEXT",
+          "nullable": false
+        }
+      ],
+      "unique": [],
+      "checks": [
+        "weight_g IS NULL OR weight_g>0",
+        "fat_bp IS NULL OR fat_bp BETWEEN 0 AND 10000",
+        "json_valid(girths_json)=1"
+      ],
+      "indexes": [
+        "day"
+      ]
+    },
+    {
+      "group": "健身",
+      "name": "health_goals",
+      "description": "增肌、减脂、维持及目标区间",
+      "fields": [
+        {
+          "name": "id",
+          "type": "TEXT",
+          "nullable": false,
+          "ref": "objects"
+        },
+        {
+          "name": "effective_day",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "type",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "target_json",
+          "type": "TEXT",
+          "nullable": false
+        }
+      ],
+      "unique": [
+        "effective_day"
+      ],
+      "checks": [
+        "json_valid(target_json)=1"
+      ],
+      "indexes": []
+    },
+    {
+      "group": "饮食",
+      "name": "foods",
+      "description": "本地食物与营养基准",
+      "fields": [
+        {
+          "name": "id",
+          "type": "TEXT",
+          "nullable": false,
+          "ref": "objects"
+        },
+        {
+          "name": "state",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "basis_mg",
+          "type": "INTEGER",
+          "nullable": false
+        },
+        {
+          "name": "nutrient_json",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "provenance",
+          "type": "TEXT",
+          "nullable": true
+        }
+      ],
+      "unique": [],
+      "checks": [
+        "basis_mg>0",
+        "json_valid(nutrient_json)=1"
+      ],
+      "indexes": []
+    },
+    {
+      "group": "饮食",
+      "name": "recipes",
+      "description": "食谱与常用套餐",
+      "fields": [
+        {
+          "name": "id",
+          "type": "TEXT",
+          "nullable": false,
+          "ref": "objects"
+        },
+        {
+          "name": "servings",
+          "type": "REAL",
+          "nullable": false
+        },
+        {
+          "name": "favorite",
+          "type": "INTEGER",
+          "nullable": false
+        },
+        {
+          "name": "detail_json",
+          "type": "TEXT",
+          "nullable": false
+        }
+      ],
+      "unique": [],
+      "checks": [
+        "servings>0",
+        "favorite IN (0,1)",
+        "json_valid(detail_json)=1"
+      ],
+      "indexes": []
+    },
+    {
+      "group": "饮食",
+      "name": "recipe_lines",
+      "description": "食材组成及采购量",
+      "fields": [
+        {
+          "name": "id",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "recipe",
+          "type": "TEXT",
+          "nullable": false,
+          "ref": "recipes"
+        },
+        {
+          "name": "food",
+          "type": "TEXT",
+          "nullable": false,
+          "ref": "foods"
+        },
+        {
+          "name": "amount",
+          "type": "REAL",
+          "nullable": false
+        },
+        {
+          "name": "unit",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "ordinal",
+          "type": "INTEGER",
+          "nullable": false
+        }
+      ],
+      "unique": [
+        "recipe,ordinal"
+      ],
+      "checks": [
+        "amount>0"
+      ],
+      "indexes": [
+        "food"
+      ]
+    },
+    {
+      "group": "饮食",
+      "name": "meals",
+      "description": "餐次与计划快照",
+      "fields": [
+        {
+          "name": "id",
+          "type": "TEXT",
+          "nullable": false,
+          "ref": "objects"
+        },
+        {
+          "name": "task",
+          "type": "TEXT",
+          "nullable": true,
+          "ref": "tasks"
+        },
+        {
+          "name": "day",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "kind",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "plan_json",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "consumed_ms",
+          "type": "INTEGER",
+          "nullable": true
+        }
+      ],
+      "unique": [
+        "task"
+      ],
+      "checks": [
+        "json_valid(plan_json)=1"
+      ],
+      "indexes": [
+        "day,kind"
+      ]
+    },
+    {
+      "group": "饮食",
+      "name": "meal_lines",
+      "description": "确认食用明细与当时营养快照",
+      "fields": [
+        {
+          "name": "id",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "meal",
+          "type": "TEXT",
+          "nullable": false,
+          "ref": "meals"
+        },
+        {
+          "name": "food",
+          "type": "TEXT",
+          "nullable": true,
+          "ref": "foods"
+        },
+        {
+          "name": "ordinal",
+          "type": "INTEGER",
+          "nullable": false
+        },
+        {
+          "name": "amount_mg",
+          "type": "INTEGER",
+          "nullable": false
+        },
+        {
+          "name": "snapshot_json",
+          "type": "TEXT",
+          "nullable": false
+        }
+      ],
+      "unique": [
+        "meal,ordinal"
+      ],
+      "checks": [
+        "amount_mg>0",
+        "json_valid(snapshot_json)=1"
+      ],
+      "indexes": [
+        "food"
+      ]
+    },
+    {
+      "group": "饮食",
+      "name": "water",
+      "description": "饮水流水",
+      "fields": [
+        {
+          "name": "id",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "day",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "at_ms",
+          "type": "INTEGER",
+          "nullable": false
+        },
+        {
+          "name": "ml",
+          "type": "INTEGER",
+          "nullable": false
+        },
+        {
+          "name": "request",
+          "type": "TEXT",
+          "nullable": false,
+          "ref": "requests"
+        },
+        {
+          "name": "revoked_ms",
+          "type": "INTEGER",
+          "nullable": true
+        }
+      ],
+      "unique": [
+        "request"
+      ],
+      "checks": [
+        "ml>0"
+      ],
+      "indexes": [
+        "day"
+      ]
+    },
+    {
+      "group": "饮食",
+      "name": "nutrition_targets",
+      "description": "每日目标和估算依据",
+      "fields": [
+        {
+          "name": "id",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "day",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "mode",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "manual",
+          "type": "INTEGER",
+          "nullable": false
+        },
+        {
+          "name": "target_json",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "inputs_json",
+          "type": "TEXT",
+          "nullable": false
+        }
+      ],
+      "unique": [
+        "day"
+      ],
+      "checks": [
+        "manual IN (0,1)",
+        "json_valid(target_json)=1",
+        "json_valid(inputs_json)=1"
+      ],
+      "indexes": []
+    },
+    {
+      "group": "饮食",
+      "name": "shopping_lines",
+      "description": "采购清单快照",
+      "fields": [
+        {
+          "name": "id",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "list_key",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "food",
+          "type": "TEXT",
+          "nullable": true,
+          "ref": "foods"
+        },
+        {
+          "name": "label",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "amount",
+          "type": "REAL",
+          "nullable": false
+        },
+        {
+          "name": "unit",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "checked",
+          "type": "INTEGER",
+          "nullable": false
+        },
+        {
+          "name": "sources_json",
+          "type": "TEXT",
+          "nullable": false
+        }
+      ],
+      "unique": [],
+      "checks": [
+        "amount>0",
+        "checked IN (0,1)",
+        "json_valid(sources_json)=1"
+      ],
+      "indexes": [
+        "list_key,checked"
+      ]
+    },
+    {
+      "group": "游戏娱乐",
+      "name": "game_badges",
+      "description": "游戏内成就及达成日期",
+      "fields": [
+        {
+          "name": "id",
+          "type": "TEXT",
+          "nullable": false,
+          "ref": "objects"
+        },
+        {
+          "name": "game",
+          "type": "TEXT",
+          "nullable": false,
+          "ref": "games"
+        },
+        {
+          "name": "profile",
+          "type": "TEXT",
+          "nullable": true,
+          "ref": "game_profiles"
+        },
+        {
+          "name": "earned_day",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "detail_json",
+          "type": "TEXT",
+          "nullable": false
+        }
+      ],
+      "unique": [],
+      "checks": [
+        "json_valid(detail_json)=1"
+      ],
+      "indexes": [
+        "game,earned_day"
+      ]
+    },
+    {
+      "group": "游戏娱乐",
+      "name": "games",
+      "description": "游戏封面库与进度",
+      "fields": [
+        {
+          "name": "id",
+          "type": "TEXT",
+          "nullable": false,
+          "ref": "objects"
+        },
+        {
+          "name": "platform",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "status",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "rating",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "review",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "progress_json",
+          "type": "TEXT",
+          "nullable": false
+        }
+      ],
+      "unique": [],
+      "checks": [
+        "rating IS NULL OR rating BETWEEN 0 AND 10",
+        "json_valid(progress_json)=1"
+      ],
+      "indexes": [
+        "status"
+      ]
+    },
+    {
+      "group": "游戏娱乐",
+      "name": "game_profiles",
+      "description": "账号别名、角色及资源",
+      "fields": [
+        {
+          "name": "id",
+          "type": "TEXT",
+          "nullable": false,
+          "ref": "objects"
+        },
+        {
+          "name": "game",
+          "type": "TEXT",
+          "nullable": false,
+          "ref": "games"
+        },
+        {
+          "name": "alias",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "character_name",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "resources_json",
+          "type": "TEXT",
+          "nullable": false
+        }
+      ],
+      "unique": [
+        "game,alias,character_name"
+      ],
+      "checks": [
+        "json_valid(resources_json)=1"
+      ],
+      "indexes": []
+    },
+    {
+      "group": "游戏娱乐",
+      "name": "game_events",
+      "description": "限时活动与周期任务规则",
+      "fields": [
+        {
+          "name": "id",
+          "type": "TEXT",
+          "nullable": false,
+          "ref": "objects"
+        },
+        {
+          "name": "game",
+          "type": "TEXT",
+          "nullable": false,
+          "ref": "games"
+        },
+        {
+          "name": "profile",
+          "type": "TEXT",
+          "nullable": true,
+          "ref": "game_profiles"
+        },
+        {
+          "name": "series",
+          "type": "TEXT",
+          "nullable": true,
+          "ref": "series"
+        },
+        {
+          "name": "starts_ms",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "ends_ms",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "reset_json",
+          "type": "TEXT",
+          "nullable": false
+        }
+      ],
+      "unique": [],
+      "checks": [
+        "ends_ms IS NULL OR starts_ms IS NULL OR ends_ms>starts_ms",
+        "json_valid(reset_json)=1"
+      ],
+      "indexes": [
+        "game,ends_ms"
+      ]
+    },
+    {
+      "group": "游戏娱乐",
+      "name": "game_tasks",
+      "description": "游戏任务与周期对应",
+      "fields": [
+        {
+          "name": "id",
+          "type": "TEXT",
+          "nullable": false,
+          "ref": "tasks"
+        },
+        {
+          "name": "event",
+          "type": "TEXT",
+          "nullable": false,
+          "ref": "game_events"
+        },
+        {
+          "name": "period",
+          "type": "TEXT",
+          "nullable": false
+        }
+      ],
+      "unique": [
+        "event,period"
+      ],
+      "checks": [],
+      "indexes": []
+    },
+    {
+      "group": "游戏娱乐",
+      "name": "pools",
+      "description": "抽卡卡池与共享规则",
+      "fields": [
+        {
+          "name": "id",
+          "type": "TEXT",
+          "nullable": false,
+          "ref": "objects"
+        },
+        {
+          "name": "profile",
+          "type": "TEXT",
+          "nullable": false,
+          "ref": "game_profiles"
+        },
+        {
+          "name": "counter_key",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "rules_json",
+          "type": "TEXT",
+          "nullable": false
+        }
+      ],
+      "unique": [],
+      "checks": [
+        "json_valid(rules_json)=1"
+      ],
+      "indexes": [
+        "profile,counter_key"
+      ]
+    },
+    {
+      "group": "游戏娱乐",
+      "name": "draws",
+      "description": "抽卡流水",
+      "fields": [
+        {
+          "name": "id",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "pool",
+          "type": "TEXT",
+          "nullable": false,
+          "ref": "pools"
+        },
+        {
+          "name": "at_ms",
+          "type": "INTEGER",
+          "nullable": false
+        },
+        {
+          "name": "ordinal",
+          "type": "INTEGER",
+          "nullable": false
+        },
+        {
+          "name": "count",
+          "type": "INTEGER",
+          "nullable": false
+        },
+        {
+          "name": "outcome_json",
+          "type": "TEXT",
+          "nullable": false
+        }
+      ],
+      "unique": [
+        "pool,at_ms,ordinal"
+      ],
+      "checks": [
+        "count>0",
+        "json_valid(outcome_json)=1"
+      ],
+      "indexes": []
+    },
+    {
+      "group": "游戏娱乐",
+      "name": "expenses",
+      "description": "消费流水",
+      "fields": [
+        {
+          "name": "id",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "game",
+          "type": "TEXT",
+          "nullable": true,
+          "ref": "games"
+        },
+        {
+          "name": "day",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "category",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "cents",
+          "type": "INTEGER",
+          "nullable": false
+        },
+        {
+          "name": "currency",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "request",
+          "type": "TEXT",
+          "nullable": false,
+          "ref": "requests"
+        }
+      ],
+      "unique": [
+        "request"
+      ],
+      "checks": [
+        "cents>=0"
+      ],
+      "indexes": [
+        "day,currency"
+      ]
+    },
+    {
+      "group": "游戏娱乐",
+      "name": "budgets",
+      "description": "月度预算",
+      "fields": [
+        {
+          "name": "id",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "month",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "currency",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "cents",
+          "type": "INTEGER",
+          "nullable": false
+        }
+      ],
+      "unique": [
+        "month,currency"
+      ],
+      "checks": [
+        "cents>=0"
+      ],
+      "indexes": []
+    },
+    {
+      "group": "游戏娱乐",
+      "name": "media",
+      "description": "电影剧集动漫与小说",
+      "fields": [
+        {
+          "name": "id",
+          "type": "TEXT",
+          "nullable": false,
+          "ref": "objects"
+        },
+        {
+          "name": "type",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "status",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "progress_json",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "rating",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "review",
+          "type": "TEXT",
+          "nullable": true
+        }
+      ],
+      "unique": [],
+      "checks": [
+        "rating IS NULL OR rating BETWEEN 0 AND 10",
+        "json_valid(progress_json)=1"
+      ],
+      "indexes": [
+        "type,status"
+      ]
+    },
+    {
+      "group": "复盘与长期分析",
+      "name": "reviews",
+      "description": "手写复盘和日记",
+      "fields": [
+        {
+          "name": "id",
+          "type": "TEXT",
+          "nullable": false,
+          "ref": "objects"
+        },
+        {
+          "name": "day",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "body_json",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "mood",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "energy",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "stress",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "score",
+          "type": "REAL",
+          "nullable": true
+        },
+        {
+          "name": "completed_ms",
+          "type": "INTEGER",
+          "nullable": true
+        }
+      ],
+      "unique": [
+        "day"
+      ],
+      "checks": [
+        "json_valid(body_json)=1"
+      ],
+      "indexes": []
+    },
+    {
+      "group": "复盘与长期分析",
+      "name": "sleep_entries",
+      "description": "跨夜睡眠",
+      "fields": [
+        {
+          "name": "id",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "wake_day",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "start_ms",
+          "type": "INTEGER",
+          "nullable": false
+        },
+        {
+          "name": "end_ms",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "quality",
+          "type": "INTEGER",
+          "nullable": true
+        }
+      ],
+      "unique": [],
+      "checks": [
+        "end_ms IS NULL OR end_ms>start_ms"
+      ],
+      "indexes": [
+        "wake_day"
+      ]
+    },
+    {
+      "group": "复盘与长期分析",
+      "name": "reports",
+      "description": "本地生成的日周月年报告，可重算",
+      "fields": [
+        {
+          "name": "id",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "kind",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "from_day",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "to_day",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "source_seq",
+          "type": "INTEGER",
+          "nullable": false
+        },
+        {
+          "name": "generated_ms",
+          "type": "INTEGER",
+          "nullable": false
+        },
+        {
+          "name": "auto_json",
+          "type": "TEXT",
+          "nullable": false
+        }
+      ],
+      "unique": [
+        "kind,from_day,to_day"
+      ],
+      "checks": [
+        "to_day>=from_day",
+        "json_valid(auto_json)=1"
+      ],
+      "indexes": []
+    },
+    {
+      "group": "复盘与长期分析",
+      "name": "report_edits",
+      "description": "报告的个人修订",
+      "fields": [
+        {
+          "name": "id",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "report",
+          "type": "TEXT",
+          "nullable": false,
+          "ref": "reports"
+        },
+        {
+          "name": "rev",
+          "type": "INTEGER",
+          "nullable": false
+        },
+        {
+          "name": "body_json",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "changed_ms",
+          "type": "INTEGER",
+          "nullable": false
+        }
+      ],
+      "unique": [
+        "report,rev"
+      ],
+      "checks": [
+        "rev>0",
+        "json_valid(body_json)=1"
+      ],
+      "indexes": []
+    }
+  ],
+  "uniqueWhere": [
+    [
+      "plans",
+      "task",
+      "status='current'",
+      "同一任务至多一个当前排期"
+    ],
+    [
+      "plans",
+      "day,core_rank",
+      "status='current' AND core_rank IS NOT NULL",
+      "同一天每个核心位只能给一项"
+    ],
+    [
+      "settlements",
+      "plan",
+      "reversed_ms IS NULL",
+      "一次排期最多一次有效收尾"
+    ],
+    [
+      "sessions",
+      "(1)",
+      "status='running'",
+      "同时只运行一个主要计时器"
+    ],
+    [
+      "segments",
+      "session",
+      "end_ms IS NULL",
+      "每次计时最多一个未结束片段"
+    ],
+    [
+      "folders",
+      "name",
+      "parent IS NULL",
+      "根目录下文件夹名不能重复"
+    ]
+  ]
+}

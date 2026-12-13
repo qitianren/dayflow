@@ -1,0 +1,36 @@
+node_modules/
+.npm-cache/
+test-results/
+playwright-report/
+*.log
+dist/
+tmp/
+*.sqlite*
+.dayflow/
+
+# Local builds, packaged releases and test artifacts
+/runtime/
+/output/
+/coverage/
+*.zip
+
+# Private data and machine-specific settings
+*.dayflow
+*.db
+*.db-wal
+*.db-shm
+**/Backups/
+**/stores/
+active.json
+endpoint.json
+backup-location.json
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
+*.p12
+.npmrc
+Thumbs.db
+desktop.ini
