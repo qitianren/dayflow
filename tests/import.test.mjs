@@ -66,3 +66,71 @@ test('重复日期移动、手动收尾与自动顺延冲突不重复写入', (t
   assert.equal(store.list().filter((x) => x.repeatOf === 'repeat').length, 4)
   assert.equal(store.list('same')[0].moves.length, 1)
 })
+
+test('同批顺延会避开彼此和当天新生成的周期计划，取消和跳过不占时段', (t) => {
+  const { store } = create(t)
+  const day = '2026-12-12'
+  const task = (id, start, end, patch = {}) => ({
+    id,
+    title: id,
+    source: 'life',
+    type: 'task',
+    state: 'todo',
+    day: '2026-12-11',
+    start,
+    end,
+    ...patch,
+  })
+  store.commit(
+    [
+      task('a', '09:00', '10:00'),
+      task('b', '09:30', '10:30'),
+      task('c', '11:00', '12:00'),
+      task('daily', '11:30', '12:30', { repeat: 'daily' }),
+      task('d', '15:00', '16:00'),
+      task('e', '15:00', '15:40', { day, state: 'cancelled' }),
+      task('f', '15:40', '16:00', { day, state: 'skipped' }),
+      task('adjacent', '12:30', '13:00'),
+    ],
+    'batch',
+  )
+  store.tick(at(day, '04:01'))
+  const get = (id) => store.list(id)[0]
+  assert.equal([get('a'), get('b')].filter((t) => t.needsTime && !t.start).length, 1)
+  assert.equal(get('c').needsTime, true)
+  assert.equal(get('d').start, '15:00')
+  assert.equal(get('adjacent').start, '12:30')
+  assert.equal(store.tick(at(day, '04:02')), 0)
+})
+test('按完成日重复的计划调期后不会卡死或提前生成', (t) => {
+  const { store } = create(t)
+  const date = '2026-12-10'
+  store.commit(
+    [
+      {
+        id: 'recurring',
+        type: 'task',
+        title: '周期任务',
+        day: date,
+        state: 'done',
+        source: 'life',
+        repeat: 'after',
+        interval: 1,
+      },
+    ],
+    'create',
+    at(date, '10:00'),
+  )
+  store.tick(at('2026-12-11', '10:00'))
+  const child = store.list().find((x) => x.repeatOf)
+  store.commit([{ ...child, day: '2026-12-09', state: 'done' }], 'change', at('2026-12-11', '11:00'))
+  store.tick(at('2026-12-12', '10:00'))
+  assert.deepEqual(
+    store
+      .list()
+      .filter((x) => x.repeatOf)
+      .map((x) => x.slot)
+      .sort(),
+    ['2026-12-11', '2026-12-12'],
+  )
+})

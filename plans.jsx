@@ -78,7 +78,7 @@ const stage = { todo: '待处理', doing: '进行中', verify: '待验证', done
 import { parsePlan } from './flow.mjs'
 import { Capture } from './flow.jsx'
 export function TaskEditor({ initial, afterSave }) {
-  const { close, today, of, save, trash, on, go, toast, task, tasks } = useApp()
+  const { close, today, of, save, trash, conflictsFor, go, toast, task, tasks, all } = useApp()
   const [t, set] = useState(() => ({
     type: 'task',
     id: id(),
@@ -116,43 +116,22 @@ export function TaskEditor({ initial, afterSave }) {
   const previewEnd = shift(previewStart, 29)
   const preview = useMemo(() => {
     if (!pattern.repeat || !anchor || !t.day || !Number.isFinite(at(anchor))) return []
-    const used = new Set(tasks.filter((x) => x.repeatOf === series).map(occurrenceKey))
-    const future = slots(pattern, previewEnd, tasks).filter((d) => d >= previewStart && !used.has(d))
+    const used = new Set(all.filter((x) => x.repeatOf === series).map(occurrenceKey))
+    const future = slots(pattern, previewEnd, all, previewStart).filter(
+      (d) => d >= previewStart && !used.has(d),
+    )
     if (!pattern.start || !future.length) return future.map((day) => ({ day, clashes: [] }))
-    const occupied = new Map()
-    for (const x of tasks) {
-      if (x.id === series || x.repeatOf === series || x.unscheduled) continue
-      const check = (d, other) => {
-        if (
-          d >= previewStart &&
-          d <= previewEnd &&
-          other.start &&
-          pattern.start < (other.end || other.start + 'a') &&
-          (pattern.end || pattern.start + 'a') > other.start
-        )
-          occupied.set(d, [...(occupied.get(d) || []), other.title])
-      }
-      if (!['cancelled', 'skipped', 'done'].includes(x.state)) check(x.day, x)
-      if (x.repeat && !x.repeatOf && x.state !== 'cancelled') {
-        const built = new Set(tasks.filter((k) => k.repeatOf === x.id).map(occurrenceKey))
-        for (const d of slots(x, previewEnd, tasks)) if (!built.has(d)) check(d, { ...x, ...x.pattern })
-      }
-    }
-    return future.map((day) => ({ day, clashes: occupied.get(day) || [] }))
-  }, [tasks, t, scope, today])
+    const occupied = conflictsFor(pattern, previewStart, previewEnd, series)
+    return future.map((day) => ({ day, clashes: (occupied.get(day) || []).map((x) => x.title) }))
+  }, [all, t, scope, today, conflictsFor])
   const single = !!(initial.rev && initial.repeat && scope === 'one')
   const prop = (k) => ({ value: t[k] ?? '', onChange: (e) => edit({ [k]: e.target.value }) })
   const [draft, write] = useState(''),
     [busy, lock] = useState(false)
   const projects = of('project')
-  const conflicts = on(t.day).filter(
-    (x) =>
-      x.id !== t.id &&
-      x.start &&
-      t.start &&
-      t.start < (x.end || x.start + 'a') &&
-      (t.end || t.start + 'a') > x.start &&
-      !done(x),
+  const conflicts = useMemo(
+    () => conflictsFor(t).get(t.day) || [],
+    [conflictsFor, t.day, t.start, t.end, t.id],
   )
   async function submit(e) {
     e.preventDefault()

@@ -3,7 +3,18 @@ import { join } from 'node:path'
 import fs from 'node:fs'
 import { randomUUID as uuid, createHash } from 'node:crypto'
 import schema from './schema-v1.json' with { type: 'json' }
-import { day, shift, at, clock, defaults, seconds, timerSegments, slots } from '../shared.mjs'
+import {
+  day,
+  shift,
+  at,
+  clock,
+  defaults,
+  seconds,
+  timerSegments,
+  slots,
+  occupiesTime,
+  overlaps,
+} from '../shared.mjs'
 export const sha = (x) => createHash('sha256').update(x).digest('hex')
 export function error(message, status = 400) {
   throw Object.assign(new Error(message), { status })
@@ -97,10 +108,23 @@ export class Store {
     return this.get('SELECT COALESCE(MAX(seq),0) seq FROM changes').seq
   }
   list(id) {
+    return id ? this.documents('WHERE o.id=?', id) : this.documents('ORDER BY o.updated_ms DESC,o.id')
+  }
+  since(seq) {
+    return this.documents(
+      'WHERE o.id IN (SELECT target FROM changes WHERE seq>?) ORDER BY o.updated_ms DESC,o.id',
+      seq,
+    )
+  }
+  scheduled() {
+    return this.documents(
+      "WHERE o.kind IN ('task','settings') OR o.id IN (SELECT id FROM sessions WHERE status IN ('paused','running')) ORDER BY o.updated_ms DESC,o.id",
+    )
+  }
+  documents(clause, ...params) {
     return this.all(
-      'SELECT o.*,d.data FROM objects o JOIN documents d ON d.id=o.id ' +
-        (id ? 'WHERE o.id=?' : 'ORDER BY updated_ms DESC'),
-      ...(id ? [id] : []),
+      'SELECT o.*,d.data FROM objects o JOIN documents d ON d.id=o.id ' + clause,
+      ...params,
     ).map((o) => ({
       ...JSON.parse(o.data),
       id: o.id,
@@ -498,7 +522,7 @@ export class Store {
   }
   tick(now = Date.now()) {
     const today = day(now),
-      records = this.list(),
+      records = this.scheduled(),
       live = records.filter((i) => !i.deleted)
     const prefs = { ...defaults, ...live.find((i) => i.type === 'settings') }
     const changes = []
@@ -518,7 +542,8 @@ export class Store {
     const dates = new Set(
       records.filter((i) => i.repeatOf).map((i) => i.repeatOf + '-' + (i.slot || i.day)),
     )
-    for (const t of live.filter((i) => i.type === 'task')) {
+    const tasks = live.filter((i) => i.type === 'task')
+    for (const t of tasks) {
       if (t.repeat && !t.repeatOf && t.state !== 'cancelled') {
         const until = t.reset && clock(new Date(now)) < t.reset ? shift(today, -1) : today
         const pattern = { ...t, ...t.pattern }
@@ -544,6 +569,10 @@ export class Store {
           dates.add(t.id + '-' + date)
         }
       }
+    }
+    // Fixed appointments and freshly generated repeat slots have priority.
+    const busy = [...tasks, ...changes].filter((x) => x.day === cutoff && occupiesTime(x))
+    for (const t of tasks) {
       const rule =
         t.rule || prefs.rules?.[t.source] || (['dev', 'life'].includes(t.source) ? 'move' : 'stay')
       if (
@@ -556,18 +585,8 @@ export class Store {
         !t.noMove
       ) {
         if (rule === 'move' && (!t.ends || t.ends >= cutoff)) {
-          const conflict =
-            t.start &&
-            live.some(
-              (x) =>
-                x.type === 'task' &&
-                x.day === cutoff &&
-                x.start &&
-                !x.unscheduled &&
-                x.state !== 'done' &&
-                x.start < (t.end || t.start + 'a') &&
-                t.start < (x.end || x.start + 'a'),
-            )
+          const conflict = busy.some((x) => overlaps(t, x))
+          if (t.start && !conflict) busy.push(t)
           changes.push({
             ...t,
             day: cutoff,
@@ -579,8 +598,9 @@ export class Store {
         if (rule === 'skip') changes.push({ ...t, state: 'skipped', core: false })
       }
     }
-    if (changes.length) this.commit(changes.slice(0, 1000), uuid(), now, true)
-    return changes.length
+    const batch = changes.slice(0, 1000)
+    if (batch.length) this.commit(batch, uuid(), now, true)
+    return batch.length
   }
   upload(data, mime) {
     if (

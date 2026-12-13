@@ -1,3 +1,5 @@
+export const appVersion = '1.1.1'
+
 export function day(d = new Date()) {
   if (typeof d !== 'object') d = new Date(d)
   return [d.getFullYear(), pad(d.getMonth() + 1), pad(d.getDate())].join('-')
@@ -95,7 +97,62 @@ export function moduleOf(r) {
 }
 // A series keeps the first occurrence independent of the template. Slot keys
 // survive moving an occurrence. A new cadence starts at the edited slot.
-export const occurrenceKey = (x) => x.slot || x.originDay || x.day
+export const occurrenceKey = (x) => x.slot || (x.repeatOf ? x.day : x.originDay || x.day)
+
+// A missing end denotes an appointment at one instant. Adjacent ranges are allowed.
+export function overlaps(a, b) {
+  return !!(
+    a.start &&
+    b.start &&
+    a.start < (b.end || b.start + 'a') &&
+    b.start < (a.end || a.start + 'a')
+  )
+}
+export function occupiesTime(t) {
+  return !!(t.start && !t.deleted && !t.unscheduled && !inactive(t) && t.state !== 'done')
+}
+export function scheduleIndex(records) {
+  const dated = new Map(),
+    built = new Map(),
+    roots = []
+  for (const t of records) {
+    if (t.type !== 'task') continue
+    if (t.repeatOf) {
+      if (!built.has(t.repeatOf)) built.set(t.repeatOf, new Set())
+      built.get(t.repeatOf).add(occurrenceKey(t))
+    }
+    if (t.deleted || t.unscheduled) continue
+    if (t.repeat && !t.repeatOf && t.state !== 'cancelled') roots.push(t)
+    if (!occupiesTime(t)) continue
+    if (!dated.has(t.day)) dated.set(t.day, [])
+    dated.get(t.day).push(t)
+  }
+  // Include projected repeats before the daily job runs. Moved or deleted occurrences
+  // still consume their original slot and must not appear there a second time.
+  return (task, from = task.day, through = from, excludeSeries = null) => {
+    const conflicts = new Map()
+    if (!task.start || !from || !through) return conflicts
+    const check = (d, other) => {
+      if (other.id === task.id || !overlaps(task, other)) return
+      if (!conflicts.has(d)) conflicts.set(d, [])
+      conflicts.get(d).push(other)
+    }
+    for (let d = from; d <= through; d = shift(d, 1)) {
+      for (const x of dated.get(d) || []) check(d, x)
+      if (d === through) break
+    }
+    for (const root of roots) {
+      if (root.id === excludeSeries) continue
+      const pattern = { ...root, ...root.pattern }
+      if (!overlaps(task, pattern)) continue
+      for (const d of slots(root, through, records, from)) {
+        if (!built.get(root.id)?.has(d) && !(task.repeatOf === root.id && occurrenceKey(task) === d))
+          check(d, { ...pattern, id: root.id + '@' + d, day: d, projected: true })
+      }
+    }
+    return conflicts
+  }
+}
 const fieldsOf = (item, keys) => Object.fromEntries(keys.map((k) => [k, item[k] ?? null]))
 const template = (x) =>
   fieldsOf(x, [
@@ -161,27 +218,28 @@ export function seriesEdits(base, initial, tasks, scope) {
   }
   return result
 }
-export function slots(t, through, all = []) {
+export function slots(t, through, all = [], from) {
   if (!t.repeat) return []
-  const dates = rawSlots(t.anchor ? { ...t, originDay: t.anchor } : t, through, all)
-  return dates.filter((d) => !t.except?.includes(d) && (!t.ends || d <= t.ends))
+  const dates = rawSlots(t.anchor ? { ...t, originDay: t.anchor } : t, through, all, from)
+  return dates.filter((d) => (!from || d >= from) && !t.except?.includes(d) && (!t.ends || d <= t.ends))
 }
-function rawSlots(t, through, all) {
+function rawSlots(t, through, all, from) {
   const origin = t.originDay || t.day,
     end = t.until && t.until < through ? t.until : through
   if (t.repeat === 'after') {
-    const last = [t, ...all.filter((x) => x.repeatOf === t.id)].sort((a, b) =>
-      b.day.localeCompare(a.day),
-    )[0]
+    const children = all.filter((x) => x.repeatOf === t.id)
+    const last =
+      children.reduce((prev, x) => (!prev || occurrenceKey(x) > occurrenceKey(prev) ? x : prev), null) ||
+      t
     if (!last?.completed || last.deleted || last.state !== 'done') return []
     const date = shift(day(last.completed), Math.max(1, +t.interval || 1))
-    return date <= end && (!t.count || all.filter((x) => x.repeatOf === t.id).length + 1 < t.count)
-      ? [date]
-      : []
+    return date <= end && (!t.count || children.length + 1 < t.count) ? [date] : []
   }
   const dates = []
+  // Count-limited series need the earlier matches to apply their occurrence cap.
+  const offset = from && !t.count ? Math.max(1, Math.round((at(from) - at(origin)) / 86400000)) : 1
   for (
-    let i = 1, d = shift(origin, 1);
+    let i = offset, d = shift(origin, offset);
     d <= end && i <= 36525 && (!t.count || dates.length + 1 < t.count);
     i++, d = shift(origin, i)
   ) {

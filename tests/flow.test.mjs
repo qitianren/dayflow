@@ -1,12 +1,12 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync, mkdirSync } from 'node:fs'
+import { mkdtempSync, rmSync, mkdirSync, readFileSync } from 'node:fs'
 import { resolve, join } from 'node:path'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { chromium } from 'playwright'
 import { randomUUID } from 'node:crypto'
-import { day, shift } from '../shared.mjs'
+import { day, shift, scheduleIndex } from '../shared.mjs'
 import { parsePlan, searchIndex, matches } from '../flow.mjs'
 function root(t) {
   const dir = resolve('tmp')
@@ -201,6 +201,171 @@ test('Edge 原地录入、草稿续写、键盘搜索、撤销、直接专注和
     assert.equal(await field.evaluate((n) => n === document.activeElement), true)
     const tasks = (await s.state()).records.filter((r) => r.type === 'task')
     assert.equal(tasks.length, 3)
+    assert.deepEqual(errors, [])
+  } finally {
+    await b?.close()
+    await s.stop()
+  }
+})
+
+test('快捷录入识别中文时间、复合时长和多种连接符', () => {
+  const d = '2026-12-13'
+  const cases = [
+    ['明天下午三点半 整理文档 1小时30分钟', '15:30', '17:00', '整理文档'],
+    ['09:00–10:00 周会', '09:00', '10:00', '周会'],
+    ['早上八点一刻 晨练半小时', '08:15', '08:45', '晨练'],
+    ['下午2点到三点半 评审', '14:00', '15:30', '评审'],
+    ['晚上九点 读书，持续一小时半', '21:00', '22:30', '读书'],
+    ['上午 9 点 整理文件 1 小时 30 分钟', '09:00', '10:30', '整理文件'],
+    ['整理3点建议', '', '', '整理3点建议'],
+    ['记录一点想法', '', '', '记录一点想法'],
+    ['明天下午一点开会', '13:00', '', '开会'],
+    ['阅读第一章', '', '', '阅读第一章'],
+  ]
+  for (const [s, a, b, title] of cases) {
+    const p = parsePlan(s, d, d)
+    assert.deepEqual([p.start, p.end, p.title], [a, b, title], s)
+  }
+  assert.ok(parsePlan('晚上十一点 读书两小时', d, d).issue)
+})
+
+test('排程预览覆盖尚未生成的重复项，并排除调期、跳过日期和回收站', () => {
+  const origin = '2026-12-13'
+  const root = {
+    id: 'r',
+    type: 'task',
+    day: origin,
+    title: '例会',
+    state: 'todo',
+    repeat: 'daily',
+    start: '09:00',
+    end: '10:00',
+    except: [shift(origin, 2)],
+  }
+  const row = {
+    ...root,
+    id: 'child',
+    slot: shift(origin, 1),
+    day: shift(origin, 3),
+    repeatOf: root.id,
+    originDay: origin,
+  }
+  const deleted = { ...row, id: 'removed', slot: shift(origin, 4), day: shift(origin, 4), deleted: 42 }
+  const conflicts = scheduleIndex([root, row, deleted])
+  const found = conflicts({ start: '09:30', end: '10:30' }, origin, shift(origin, 5))
+  assert.equal(found.has(shift(origin, 1)), false)
+  assert.equal(found.has(shift(origin, 2)), false)
+  assert.equal(found.get(shift(origin, 3)).length, 2)
+  assert.equal(found.has(shift(origin, 4)), false)
+  assert.equal(found.get(shift(origin, 5))[0].projected, true)
+  assert.equal(conflicts({ start: '10:00' }, origin, shift(origin, 7)).size, 0)
+})
+
+test('增量同步包含修改和删除，旧修订回退整库，锁定后清空可见记录', async (t) => {
+  const s = await run(root(t))
+  try {
+    const first = await s.state()
+    const seed = Array.from({ length: 100 }, (_, n) => ({
+      type: 'note',
+      id: 'n' + n,
+      title: '便签' + n,
+      body: '长文本'.repeat(200),
+    }))
+    assert.ok((await s.post('save', { key: randomUUID(), items: seed }, first)).ok)
+    const base = await s.state()
+    const query = '/api/state?epoch=' + base.epoch + '&policy=' + base.policy + '&since='
+    const get = (seq) => fetch(s.url + query + seq).then((r) => r.json())
+    const note = base.records[0]
+    const res = await s.post(
+      'save',
+      {
+        base: { epoch: base.epoch, seq: base.seq, policy: base.policy },
+        key: randomUUID(),
+        items: [{ ...note, body: '更新内容' }],
+      },
+      base,
+    )
+    const patch = await res.json()
+    assert.equal(patch.records, undefined)
+    assert.equal(patch.changes.length, 1)
+    assert.equal(patch.changes[0].body, '更新内容')
+    const size = (x) => Buffer.byteLength(JSON.stringify(x))
+    const full = await s.state()
+    assert.ok(size(patch) < size(full) / 10)
+    console.log('100 条便签修改一条，完整状态与增量响应字节数', size(full), size(patch))
+    assert.equal((await get(patch.seq)).changes.length, 0)
+    const deleted = { ...base.records[1], deleted: Date.now() }
+    await s.post('save', { key: randomUUID(), items: [deleted] }, base)
+    const changed = await get(base.seq)
+    assert.equal(changed.changes.length, 2)
+    assert.ok(changed.changes.find((r) => r.id === deleted.id).deleted)
+    assert.equal((await get(-2)).records.length, 100)
+    assert.equal((await get(changed.seq + 1)).records.length, 100)
+    await s.post('lock', {}, base)
+    const locked = await get(base.seq)
+    assert.deepEqual(locked.records, [])
+    assert.equal(locked.changes, undefined)
+    await s.post('unlock', {}, base)
+    assert.equal((await get(base.seq)).records.length, 100)
+  } finally {
+    await s.stop()
+  }
+})
+
+test('Edge 断开保存响应不重复写入，失败后跨页重试，另一窗口同步正文', async (t) => {
+  const s = await run(root(t))
+  let b
+  try {
+    b = await chromium.launch({ channel: 'msedge', headless: true })
+    const ctx = await b.newContext(),
+      p = await ctx.newPage(),
+      peer = await ctx.newPage()
+    const errors = []
+    for (const page of [p, peer]) {
+      page.setDefaultTimeout(8500)
+      page.on('pageerror', (err) => errors.push(err.message))
+      await page.goto(s.url)
+      await page.locator('.homePlan').waitFor()
+    }
+    const ids = []
+    let offline = false
+    await p.route('**/api/save', async (route) => {
+      ids.push(route.request().postDataJSON().key)
+      if (offline) return route.abort('failed')
+      if (ids.length === 1) {
+        await route.fetch()
+        return route.abort('failed')
+      }
+      await route.continue()
+    })
+    const field = p.getByLabel('快速备忘')
+    await field.fill('模拟响应丢失')
+    await p.getByText('已保存到本机', { exact: true }).first().waitFor()
+    assert.equal(ids.length, 2)
+    assert.equal(ids[0], ids[1])
+    await peer.locator('.recent').filter({ hasText: '模拟响应丢失' }).waitFor()
+    offline = true
+    await field.fill('跨页重试后同步')
+    await p.getByText('1 处编辑尚未保存').waitFor()
+    await p.locator('nav').getByLabel('今日总结').click()
+    await p.locator('.summaryText').waitFor()
+    const download = p.waitForEvent('download')
+    await p.getByRole('button', { name: '导出未保存内容', exact: true }).click()
+    const backup = JSON.parse(readFileSync(await (await download).path(), 'utf8'))
+    assert.deepEqual(
+      backup.map((item) => item.body),
+      ['跨页重试后同步'],
+    )
+    await p.getByText('1 处编辑尚未保存').waitFor()
+    assert.equal((await s.state()).records.find((x) => x.type === 'note').body, '模拟响应丢失')
+    offline = false
+    await p.getByRole('button', { name: '重新保存', exact: true }).click()
+    await p.getByText('1 处编辑尚未保存').waitFor({ state: 'hidden' })
+    await peer.locator('.recent').filter({ hasText: '跨页重试后同步' }).waitFor()
+    const notes = (await s.state()).records.filter((x) => x.type === 'note')
+    assert.equal(notes.length, 1)
+    assert.equal(notes[0].rev, 2)
+    assert.equal(notes[0].body, '跨页重试后同步')
     assert.deepEqual(errors, [])
   } finally {
     await b?.close()

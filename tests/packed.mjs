@@ -1,3 +1,4 @@
+import { appVersion } from '../shared.mjs'
 import { unzipSync } from 'fflate'
 import { readFileSync, writeFileSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
@@ -43,7 +44,7 @@ async function stop() {
 let browser
 try {
   for (const [path, bytes] of Object.entries(
-    unzipSync(readFileSync('output/Dayflow-1.1-Windows-x64.zip')),
+    unzipSync(readFileSync(`output/Dayflow-${appVersion}-Windows-x64.zip`)),
   )) {
     const target = resolve(dir, path)
     assert.ok(target.startsWith(cwd + '\\'))
@@ -72,7 +73,7 @@ try {
   })
   await p.goto(url)
   await p.getByLabel('快速备忘').waitFor({ timeout: 8000 })
-  await p.screenshot({ path: 'output/Dayflow-1.1-离线版首页.png' })
+  await p.screenshot({ path: `output/Dayflow-${appVersion}-离线版首页.png` })
   await p.getByLabel('快速备忘').fill('完整离线交付测试')
   await p.getByText('已保存到本机', { exact: true }).first().waitFor({ timeout: 8000 })
   await p.goto('about:blank')

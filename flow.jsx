@@ -242,17 +242,8 @@ export function Finder() {
     </Modal>
   )
 }
-function overlaps(t, o) {
-  return (
-    t.start &&
-    o.start &&
-    o.state !== 'done' &&
-    o.start < (t.end || t.start + 'a') &&
-    t.start < (o.end || o.start + 'a')
-  )
-}
 export function Capture({ date, initial = '', note = false, inline = false, source = 'life' }) {
-  const { today, task, on, save, toast, close, captures } = useApp()
+  const { today, task, conflictsFor, save, toast, close, captures } = useApp()
   const draftKey = inline ? 'inline' : initial ? 'fromSearch' : 'quick'
   const cached = initial ? null : captures.current[draftKey]
   const [value, V] = useState(cached?.value ?? initial),
@@ -264,8 +255,11 @@ export function Capture({ date, initial = '', note = false, inline = false, sour
   }, [value, memo, category])
   const input = useRef(),
     lock = useRef(false)
-  const { issue, ...plan } = parsePlan(value, date || today, today)
-  const clashes = !memo && plan.start ? on(plan.day).filter((t) => overlaps(plan, t)) : []
+  const { issue, ...plan } = parsePlan(memo ? '' : value, date || today, today)
+  const clashes = useMemo(
+    () => (!memo && plan.start ? conflictsFor(plan).get(plan.day) || [] : []),
+    [memo, plan.day, plan.start, plan.end, conflictsFor],
+  )
   const hint = memo
     ? '仅保存在本机'
     : issue ||

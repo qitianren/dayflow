@@ -44,11 +44,20 @@ function open() {
       if (e) console.error('请在浏览器打开 ' + origin)
     })
 }
-function broadcast() {
-  for (const res of listeners)
-    res.write('data: ' + data.id + '-' + data.store.revision() + '-' + Date.now() + '\n\n')
+function broadcast(saved = false) {
+  const notification = saved ? 'saved ' + data.id + ' ' + data.store.revision() : 'refresh'
+  for (const res of listeners) res.write('data: ' + notification + '\n\n')
 }
-function snapshot() {
+function snapshot(base) {
+  const seq = data.store.revision()
+  const delta =
+    !guard.mode &&
+    base?.epoch === data.id &&
+    base.policy === policy &&
+    Number.isSafeInteger(base.seq) &&
+    base.seq >= 0 &&
+    base.seq <= seq &&
+    seq - base.seq <= 1000
   return {
     access: guard.info(),
     policy,
@@ -56,8 +65,10 @@ function snapshot() {
     warning: warning || data.mirrorError || '',
     mirror: guard.mode ? {} : { folder: data.mirror.folder, at: data.mirror.at },
     epoch: data.id,
-    seq: data.store.revision(),
-    records: guard.filter(data.store.list()),
+    seq,
+    ...(delta
+      ? { from: base.seq, changes: seq === base.seq ? [] : data.store.since(base.seq) }
+      : { records: guard.mode === 'full' ? [] : guard.filter(data.store.list()) }),
     backups: guard.mode ? [] : data.list(),
   }
 }
@@ -94,7 +105,14 @@ const server = http.createServer(async (req, res) => {
       path = url.pathname
     if (req.method === 'GET') {
       if (path === '/identity') return reply({ app: 'dayflow', instance })
-      if (path === '/api/state') return reply({ ...snapshot(), token })
+      if (path === '/api/state') {
+        const q = url.searchParams
+        const base =
+          q.has('since') && q.has('policy')
+            ? { seq: Number(q.get('since')), policy: Number(q.get('policy')), epoch: q.get('epoch') }
+            : null
+        return reply({ ...snapshot(base), token })
+      }
       if (path === '/api/events') {
         res.writeHead(200, { 'Content-Type': 'text/event-stream', Connection: 'keep-alive' })
         res.write('data: ready\n\n')
@@ -211,8 +229,9 @@ const server = http.createServer(async (req, res) => {
       setTimeout(stop, 150)
       return
     } else error('未找到操作', 404)
-    reply(snapshot())
-    broadcast()
+    const saving = path === '/api/save'
+    reply(snapshot(saving ? p.base : null))
+    broadcast(saving)
   } catch (e) {
     if (!e.status) console.error(e.code || e.name, e.errcode || '')
     reply(

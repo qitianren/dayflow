@@ -57,7 +57,17 @@ import {
   Select,
   weekDays,
 } from './ui.jsx'
-import { day, clock, shift, at, timerSegments, durationOn, defaults, modules } from './shared.mjs'
+import {
+  day,
+  clock,
+  shift,
+  at,
+  timerSegments,
+  durationOn,
+  defaults,
+  modules,
+  appVersion,
+} from './shared.mjs'
 import { useDraft, download, Markdown } from './notes.jsx'
 import { Tasks, done } from './plans.jsx'
 export function Review() {
@@ -700,7 +710,7 @@ export function Settings() {
         <section className="card settings">
           <Title icon={HardDrive}>本地运行状态</Title>
           <p className="explain">
-            Dayflow · 1.1
+            Dayflow · {appVersion}
             <br />
             SQLite 数据库已连接 · 数据修订号 {snap.seq}
             <br />

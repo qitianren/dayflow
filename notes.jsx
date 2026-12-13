@@ -60,7 +60,7 @@ export function download(name, data, mime = 'text/plain') {
   setTimeout(() => URL.revokeObjectURL(url), 5000)
 }
 export function useDraft(source) {
-  const { save, toast, all } = useApp()
+  const { save, toast, all, track } = useApp()
   const retired =
     ['training', 'draft'].includes(source.type) && all.find((x) => x.id === source.id && x.deleted)
   if (retired && !source.rev) source = { ...source, rev: retired.rev }
@@ -70,7 +70,9 @@ export function useDraft(source) {
     dirty = useRef(false),
     timeout = useRef(),
     pending = useRef(),
-    conflict = useRef(null)
+    conflict = useRef(null),
+    request = useRef(null)
+  const trackEdit = (failed = false) => track(current, { current, failed, flush })
   const flush = async () => {
     clearTimeout(timeout.current)
     if (pending.current) return pending.current.then((ok) => (ok ? flush() : false))
@@ -86,9 +88,11 @@ export function useDraft(source) {
       !data.files?.length
     ) {
       dirty.current = false
+      track(current, null)
       mark('')
       return data
     }
+    if (request.current?.data !== data) request.current = { data, key: id() }
     mark('保存中…')
     dirty.current = false
     const preserve = async () => {
@@ -101,6 +105,7 @@ export function useDraft(source) {
         tag: '编辑冲突',
         ...conflict.current,
         images: latest.images || [],
+        files: latest.files || [],
         body:
           latest.type === 'review'
             ? [
@@ -121,37 +126,45 @@ export function useDraft(source) {
       return saved
     }
     const updatingCopy = !!conflict.current
-    pending.current = (updatingCopy ? preserve() : save(data, null, preserve)).then((r) => {
-      if (updatingCopy && !r) {
+    pending.current = (updatingCopy ? preserve() : save(data, null, preserve, request.current.key)).then(
+      (r) => {
+        if (updatingCopy && !r) {
+          pending.current = null
+          dirty.current = true
+          trackEdit(true)
+          mark('副本未保存，请另存')
+          return false
+        }
+        if (conflict.current) {
+          pending.current = null
+          mark('已另存至便签「编辑冲突」')
+          if (dirty.current) return flush()
+          track(current, null)
+          return false
+        }
         pending.current = null
-        dirty.current = true
-        mark('副本未保存，请另存')
-        return false
-      }
-      if (conflict.current) {
-        pending.current = null
-        mark('已另存至便签「编辑冲突」')
+        if (!r) {
+          dirty.current = true
+          trackEdit(true)
+          mark('未保存，请核对或另存')
+          return false
+        }
+        current.current = { ...current.current, rev: r.rev, updated: r.updated, created: r.created }
+        show(current.current)
         if (dirty.current) return flush()
-        return false
-      }
-      pending.current = null
-      if (!r) {
-        dirty.current = true
-        mark('未保存，请核对或另存')
-        return false
-      }
-      current.current = { ...current.current, rev: r.rev, updated: r.updated, created: r.created }
-      show(current.current)
-      if (dirty.current) return flush()
-      mark('已保存到本机')
-      return current.current
-    })
+        track(current, null)
+        request.current = null
+        mark('已保存到本机')
+        return current.current
+      },
+    )
     return pending.current
   }
   function patch(fields, instant = false) {
     current.current = { ...current.current, ...fields }
     show(current.current)
     dirty.current = true
+    trackEdit()
     mark('保存中…')
     clearTimeout(timeout.current)
     if (instant) return flush()
@@ -161,7 +174,7 @@ export function useDraft(source) {
     if (
       !conflict.current &&
       source.rev &&
-      source.rev !== current.current.rev &&
+      source.rev > (current.current.rev || 0) &&
       !dirty.current &&
       !pending.current
     ) {
