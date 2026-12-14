@@ -1,5 +1,5 @@
 import { scryptSync, randomBytes, timingSafeEqual } from 'node:crypto'
-import { error } from './db.mjs'
+import { error } from './error.mjs'
 import { moduleOf } from '../shared.mjs'
 const derive = (password, salt) =>
   scryptSync(password, salt, 32, { N: 32768, r: 8, p: 1, maxmem: 64 * 1024 * 1024 })

@@ -16,7 +16,9 @@ assert.equal(process.platform, 'win32')
 assert.equal(process.arch, 'x64')
 const digest = (b) => createHash('sha256').update(b).digest('hex')
 const filename = `Dayflow-${appVersion}-Windows-x64.zip`
-const folder = join('output', filename)
+const output = process.env.DAYFLOW_OUTPUT || 'output'
+mkdirSync(output, { recursive: true })
+const folder = join(output, filename)
 mkdirSync('runtime', { recursive: true })
 const bin = 'runtime/node.exe'
 if (!existsSync(bin) || digest(readFileSync(bin)) !== digest(readFileSync(process.execPath)))
@@ -30,6 +32,12 @@ for (const f of [
   bin,
   'local/schema-v1.json',
   'local/db.mjs',
+  'local/projections.mjs',
+  'local/error.mjs',
+  'local/service.mjs',
+  'local/http.mjs',
+  'local/background.mjs',
+  'domain/settlement.mjs',
   'local/backup.mjs',
   'local/protection.mjs',
   'local/Dayflow.ico',

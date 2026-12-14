@@ -208,6 +208,43 @@ test('Edge 原地录入、草稿续写、键盘搜索、撤销、直接专注和
   }
 })
 
+test('Edge 首页不预载编辑器，按需渲染代码和公式，富文本加载失败保留正文', async (t) => {
+  const s = await run(root(t))
+  let browser
+  try {
+    browser = await chromium.launch({ channel: 'msedge', headless: true })
+    const p = await browser.newPage()
+    p.setDefaultTimeout(10000)
+    const loaded = new Set()
+    await p.route('**/assets/*.js', (route) => {
+      const name = new URL(route.request().url()).pathname.split('/').at(-1).split('-')[0]
+      loaded.add(name)
+      return name === 'Rich' ? route.abort('failed') : route.continue()
+    })
+    await p.goto(s.url)
+    await p.locator('.homePlan').waitFor()
+    for (const name of ['Rich', 'Code', 'Formula']) assert.ok(!loaded.has(name))
+    const click = (name) => p.getByRole('button', { name, exact: true }).first().click()
+    await p.locator('nav').getByLabel('便签').click()
+    await click('新建便签')
+    const body = '示例\n\n```js\nconst a = 1\n```\n\n$$x^2$$'
+    await p.getByLabel('便签正文').fill(body)
+    await p.getByText('已保存到本机', { exact: true }).first().waitFor()
+    await click('预览')
+    await p.locator('.md .hljs code span').first().waitFor()
+    await p.locator('.md .katex').first().waitFor()
+    assert.ok(loaded.has('Formula') && loaded.has('Code') && !loaded.has('Rich'))
+    await click('富文本')
+    await p.getByText(/富文本编辑器加载失败/).waitFor()
+    await click('编辑')
+    assert.equal(await p.getByLabel('便签正文').inputValue(), body)
+    assert.equal((await s.state()).records.find((x) => x.type === 'note').body, body)
+  } finally {
+    await browser?.close()
+    await s.stop()
+  }
+})
+
 test('快捷录入识别中文时间、复合时长和多种连接符', () => {
   const d = '2026-12-13'
   const cases = [

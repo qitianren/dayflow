@@ -1,5 +1,5 @@
 import { Files } from './studio.jsx'
-import { useDraft } from './notes.jsx'
+import { useDraft } from './client/useDraft.js'
 import React, { useState, useEffect, useRef, useMemo } from 'react'
 import {
   Plus,

@@ -1,5 +1,5 @@
 import { session, Training, Kitchen, RecipeMeal } from './health.jsx'
-import { useDraft } from './notes.jsx'
+import { useDraft } from './client/useDraft.js'
 import { goalFor } from './shared.mjs'
 import { Projects, ManualTime, Entertainment } from './records.jsx'
 import React, { useState, useEffect } from 'react'
@@ -66,7 +66,7 @@ import {
 } from './ui.jsx'
 import { day, clock, shift, at, durationOn } from './shared.mjs'
 import { Tasks, done, useTimer } from './plans.jsx'
-import { Markdown } from './notes.jsx'
+import { Markdown } from './client/Markdown.jsx'
 export function Work() {
   const { of, destination, task, save, go, tasks, today, change, timer, timers, open, close, toast } =
       useApp(),

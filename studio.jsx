@@ -1,14 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { Button, Small, Modal, Field, Select, Title, id, useApp } from './ui.jsx'
 import { Lock, ArrowRight, Plus, Trash2 } from 'lucide-react'
-import { download } from './notes.jsx'
-import Editor from '@toast-ui/editor'
-import '@toast-ui/editor/dist/toastui-editor.css'
-import '@toast-ui/editor/dist/i18n/zh-cn'
+import { download } from './client/download.mjs'
 import DOMPurify from 'dompurify'
-import katex from 'katex'
-import 'katex/dist/katex.min.css'
-import hljs from 'highlight.js/lib/common'
 const b64 = (a) => new Uint8Array(a).toBase64()
 const bytes = (s) => Uint8Array.fromBase64(s)
 const utf = new TextEncoder()
@@ -173,96 +167,6 @@ export function Vault({ note, source }) {
       </form>
     </Modal>
   )
-}
-import { retainSource } from './blocks.mjs'
-export function Rich({ value, onChange }) {
-  const root = useRef(),
-    cb = useRef(),
-    editor = useRef(),
-    { upload } = useApp()
-  const [epoch, refresh] = useState(0)
-  const last = useRef(value)
-  cb.current = onChange
-  useEffect(() => {
-    let alive = true
-    const ed = new Editor({
-      el: root.current,
-      height: '470px',
-      initialValue: value,
-      initialEditType: 'wysiwyg',
-      language: 'zh-CN',
-      hideModeSwitch: true,
-      usageStatistics: false,
-      hooks: {
-        addImageBlobHook: async (blob, insert) => {
-          const asset = await upload(blob)
-          if (asset && alive) insert('/files/' + asset, '图片')
-        },
-      },
-      customHTMLSanitizer: (html) =>
-        DOMPurify.sanitize(html, {
-          FORBID_TAGS: ['script', 'iframe', 'video', 'audio', 'style', 'object'],
-          FORBID_ATTR: ['style', 'srcset', 'target'],
-        }),
-    })
-    let original = value,
-      normalized = ed.getMarkdown()
-    ed.on('change', () => {
-      if (alive) {
-        const body = retainSource(original, normalized, ed.getMarkdown())
-        if (body !== last.current) {
-          last.current = body
-          cb.current(body, original)
-        }
-      }
-    })
-    editor.current = ed
-    return () => {
-      alive = false
-      ed.destroy()
-    }
-  }, [epoch])
-  // Recreate on external edits so an outdated rich document cannot overwrite them.
-  useEffect(() => {
-    if (editor.current && last.current !== value) {
-      last.current = value
-      refresh((n) => n + 1)
-    }
-  }, [value])
-  return <div className="rich" ref={root} />
-}
-export function Code({ source, lang }) {
-  const html =
-    lang && hljs.getLanguage(lang)
-      ? hljs.highlight(source, { language: lang }).value
-      : hljs.highlightAuto(source.slice(0, 50000)).value
-  return (
-    <pre className="hljs">
-      <button className="link" onClick={() => navigator.clipboard.writeText(source)}>
-        复制
-      </button>
-      <code dangerouslySetInnerHTML={{ __html: html }} />
-    </pre>
-  )
-}
-export function Formula({ source }) {
-  try {
-    return (
-      <div
-        className="formula"
-        dangerouslySetInnerHTML={{
-          __html: katex.renderToString(source, {
-            trust: false,
-            displayMode: true,
-            maxExpand: 200,
-            maxSize: 12,
-          }),
-        }}
-      />
-    )
-  } catch {
-    return <code>{source}</code>
-  }
 }
 export function Files({ value = [], set }) {
   const { upload } = useApp()

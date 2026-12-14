@@ -2,7 +2,8 @@ import { join, relative, isAbsolute, sep } from 'node:path'
 import fs from 'node:fs'
 import { randomUUID as uuid } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
-import { Store, sha, error } from './db.mjs'
+import { Store, sha } from './db.mjs'
+import { error } from './error.mjs'
 import { day } from '../shared.mjs'
 
 // Windows can briefly keep a verified SQLite file open during an index/AV scan.

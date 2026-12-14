@@ -1,7 +1,8 @@
 import { Locked, useAlarms } from './manage.jsx'
 import { LockKeyhole } from 'lucide-react'
-import { inactive, scheduleIndex } from './shared.mjs'
-import React, { useState, useEffect, useCallback, useRef } from 'react'
+import { indexRecords } from './client/records.mjs'
+import { useWorkspace } from './client/useWorkspace.js'
+import React, { useState, useEffect, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   Plus,
@@ -18,10 +19,10 @@ import {
 } from 'lucide-react'
 import { Brand, Avatar } from './Art.jsx'
 import { C, id, icons, pages, routes, Small, Button, Modal, Empty } from './ui.jsx'
-import { day, clock, shift, timerLabel, defaults, at } from './shared.mjs'
+import { day, clock, shift, timerLabel, inactive, at } from './shared.mjs'
 import { TaskEditor, Plans, Focus } from './plans.jsx'
 import { Home } from './home.jsx'
-import { Notes, Floating, download } from './notes.jsx'
+import { Notes, Floating } from './notes.jsx'
 import { Work, Fitness, Food, Games } from './modules.jsx'
 import { Review, Settings } from './other.jsx'
 import './style.css'
@@ -34,34 +35,28 @@ function TimerReadout({ timer }) {
   return <>{timerLabel(timer, now)}</>
 }
 
-let auth = {},
-  epoch = ''
-async function api(path, p, blob = false) {
-  const body = p ? (blob ? p : JSON.stringify(p)) : undefined
-  const res = await fetch(
-    '/api/' + path,
-    p
-      ? {
-          method: 'POST',
-          headers: {
-            'x-dayflow': auth.token,
-            'x-epoch': epoch,
-            'Content-Type': blob ? p.type : 'application/json',
-          },
-          body,
-          keepalive: !blob && body.length < 30000 && new TextEncoder().encode(body).length < 60000,
-        }
-      : { cache: 'no-store' },
-  )
-  const data = await res.json()
-  if (!res.ok) throw Object.assign(new Error(data.message), { status: res.status })
-  return data
-}
 const getPage = () => Math.max(0, routes.indexOf(location.hash.slice(1).split('/')[0]))
 const screens = [Home, Plans, Notes, Work, Fitness, Food, Games, Review, Settings]
 function App() {
-  const [snap, render] = useState(),
-    [page, setPage] = useState(getPage),
+  const timeout = useRef()
+  const { snap, offline, save, post, api, upload, track, failed, retry, retrying, exportFailed } =
+    useWorkspace({
+      toast,
+      onChange(next, previous) {
+        if (!previous && !location.hash) {
+          const start = next.records.find((row) => row.type === 'settings')?.startPage
+          if (start && routes[+start]) location.hash = routes[+start]
+        }
+        if (next.access.mode) {
+          captures.current = {}
+          float(null)
+          open(null)
+          focus(false)
+          if (!previous?.access.mode) say(null)
+        }
+      },
+    })
+  const [page, setPage] = useState(getPage),
     now = useClock(
       true,
       snap?.records.some((r) => r.type === 'timer' && r.kind === 'play' && r.started && !r.deleted)
@@ -77,143 +72,18 @@ function App() {
         return false
       }
     }),
-    [offline, offlineSet] = useState(false),
     [destination, to] = useState(() => new URLSearchParams(location.hash.split('/')[1]).get('id')),
     [full, focus] = useState(false),
     [exit, setExit] = useState(false)
   const [floating, float] = useState(null)
   const captures = useRef({})
-  // Unsaved edits stay in this tab only, even when their editor unmounts.
-  const edits = useRef(new Map())
-  const [failed, setFailed] = useState(0),
-    [retrying, retryingSet] = useState(false)
-  const track = useCallback((key, entry) => {
-    const pending = edits.current,
-      prior = pending.get(key)
-    if (entry) pending.set(key, entry)
-    else pending.delete(key)
-    if (entry?.failed || prior?.failed) setFailed([...pending.values()].filter((x) => x.failed).length)
-  }, [])
-  const retry = async () => {
-    if (retrying) return
-    retryingSet(true)
-    try {
-      for (const item of [...edits.current.values()]) {
-        if (latest.current?.access.mode) break
-        if (item.failed) await item.flush()
-      }
-    } finally {
-      retryingSet(false)
-    }
-  }
-  useEffect(() => {
-    const warn = (e) => {
-      if (!edits.current.size) return
-      e.preventDefault()
-      e.returnValue = true
-    }
-    window.addEventListener('beforeunload', warn)
-    return () => window.removeEventListener('beforeunload', warn)
-  }, [])
   const [visit, repeatVisit] = useState(0)
-  const latest = useRef(),
-    timeout = useRef()
-  const update = useCallback((r) => {
-    if (r.token && auth.token && r.token !== auth.token) {
-      if (!edits.current.size || epoch !== r.epoch) {
-        location.reload()
-        return
-      }
-      // Same data directory, restarted service. Obtain fresh access policy and rows.
-      auth = { token: r.token }
-      latest.current = null
-      if (r.changes) {
-        api('state')
-          .then(update)
-          .catch(() => offlineSet(true))
-        return
-      }
-    }
-    if (r.token) auth = { token: r.token }
-    if (!r.access || !r.mirror) {
-      epoch = r.epoch
-      render({ ...r, records: [], backups: [], access: { mode: 'upgrade' } })
-      return
-    }
-    if (epoch && epoch !== r.epoch) {
-      location.reload()
-      return
-    }
-    epoch = r.epoch
-    if (latest.current && r.policy < latest.current.policy) return
-    if (r.changes) {
-      const old = latest.current
-      if (
-        !old ||
-        old.epoch !== r.epoch ||
-        old.policy !== r.policy ||
-        old.seq < r.from ||
-        old.access.mode
-      ) {
-        api('state')
-          .then(update)
-          .catch(() => offlineSet(true))
-        return
-      }
-      if (r.seq < old.seq) return
-      const { changes, from, ...meta } = r
-      const ids = new Set(changes.map((x) => x.id))
-      const records =
-        old.seq === r.seq ? old.records : [...changes, ...old.records.filter((x) => !ids.has(x.id))]
-      r = { ...meta, records }
-    }
-    if (!latest.current && !location.hash && r.records.find((x) => x.type === 'settings')?.startPage)
-      location.hash = routes[+r.records.find((x) => x.type === 'settings').startPage]
-    if (r.access.mode) {
-      captures.current = {}
-      float(null)
-      open(null)
-      focus(false)
-      if (!latest.current?.access.mode) say(null)
-    }
-    if (!latest.current || r.seq >= latest.current.seq) {
-      latest.current = r
-      render(r)
-    }
-    offlineSet(false)
-  }, [])
   function toast(text, undo) {
     clearTimeout(timeout.current)
     say({ text, undo })
     timeout.current = setTimeout(() => say(null), undo ? 6500 : 3400)
   }
-  const refresh = useCallback(() => {
-    const prev = latest.current
-    const query =
-      prev && !prev.access.mode
-        ? '?epoch=' + prev.epoch + '&policy=' + prev.policy + '&since=' + prev.seq
-        : ''
-    return api('state' + query)
-      .then(update)
-      .catch(() => offlineSet(true))
-  }, [update])
   useEffect(() => {
-    refresh()
-    const s = new EventSource('/api/events')
-    let delay
-    s.onmessage = ({ data }) => {
-      if (!data.startsWith('saved ')) {
-        refresh()
-        return
-      }
-      // The originating tab normally already received this revision in the POST response.
-      const [, origin, seq] = data.split(' ')
-      clearTimeout(delay)
-      delay = setTimeout(() => {
-        if (latest.current?.epoch !== origin || latest.current.seq < Number(seq)) refresh()
-      }, 65)
-    }
-    s.onerror = () => offlineSet(true)
     const handle = () => {
       setPage(getPage())
       to(new URLSearchParams(location.hash.split('/')[1]).get('id'))
@@ -223,8 +93,7 @@ function App() {
     }
     window.addEventListener('hashchange', handle)
     return () => {
-      clearTimeout(delay)
-      s.close()
+      clearTimeout(timeout.current)
       window.removeEventListener('hashchange', handle)
     }
   }, [])
@@ -250,56 +119,6 @@ function App() {
     if (node && !dialog) priorFocus.current = document.activeElement
     open(node)
   }
-  async function post(path, p, onConflict) {
-    if (['exit', 'restore', 'reset'].includes(path) && edits.current.size) {
-      toast('有编辑内容还没保存，保存成功后请再试')
-      return false
-    }
-    try {
-      let r
-      try {
-        r = await api(path, p)
-      } catch (e) {
-        // Only saves have a request key in SQLite. Never replay other operations.
-        if (path !== 'save' || e.status || !p.key || epoch !== p.base?.epoch) throw e
-        await new Promise((resolve) => setTimeout(resolve, 220))
-        if (epoch !== p.base.epoch || latest.current?.access.mode) throw e
-        r = await api(path, p)
-      }
-      if (r.records || r.changes) update(r)
-      return r
-    } catch (e) {
-      toast(e.status ? e.message : '本机服务暂时不可用，请保留此页面并重试')
-      refresh()
-      if (e.status === 409 && onConflict && e.message.startsWith('另一处')) await onConflict()
-      return false
-    }
-  }
-  const save = async (items, notice = '已保存到本机', onConflict, key = id()) => {
-    if (!Array.isArray(items)) items = [items]
-    const prev = latest.current
-    const base =
-      prev && !prev.access.mode ? { seq: prev.seq, epoch: prev.epoch, policy: prev.policy } : null
-    const r = await post('save', { key, items, base }, onConflict)
-    if (!r) return false
-    const saved =
-      (r.records || r.changes).find((x) => x.id === items[0].id) ||
-      latest.current?.records.find((x) => x.id === items[0].id)
-    if (onConflict && saved && saved.rev !== (items[0].rev || 0) + 1) {
-      await onConflict()
-      return false
-    }
-    if (notice) toast(notice)
-    return saved || true
-  }
-  async function upload(file) {
-    if (!file) return
-    try {
-      return (await api('upload', file, true)).id
-    } catch (e) {
-      toast(e.message)
-    }
-  }
   async function change(o, patch, label) {
     const saved = await save({ ...o, ...patch }, null)
     if (saved) toast(label, () => save({ ...o, rev: saved.rev }, '已撤销'))
@@ -323,31 +142,10 @@ function App() {
   function task(t = {}, afterSave) {
     present(<TaskEditor key={t.id || id()} initial={t} afterSave={afterSave} />)
   }
-  const { all, conflictsFor, rows, of, prefs, tasks, timers, on, review } = React.useMemo(() => {
-    const all = snap?.records || [],
-      rows = all.filter((r) => !r.deleted)
-    const index = Map.groupBy(rows, (r) => r.type)
-    const of = (type) => index.get(type)?.slice() || []
-    const tasks = of('task').sort(
-      (a, b) => (a.start || '99').localeCompare(b.start || '99') || b.priority - a.priority,
-    )
-    const dated = Map.groupBy(
-      tasks.filter((t) => !inactive(t) && !t.unscheduled),
-      (t) => t.day,
-    )
-    const reviews = new Map(of('review').map((r) => [r.day, r]))
-    return {
-      all,
-      conflictsFor: scheduleIndex(all),
-      rows,
-      of,
-      prefs: { ...defaults, ...of('settings')[0] },
-      tasks,
-      timers: of('timer'),
-      on: (d) => dated.get(d)?.slice() || [],
-      review: (d) => reviews.get(d),
-    }
-  }, [snap?.records])
+  const { all, conflictsFor, rows, of, prefs, tasks, timers, on, review } = React.useMemo(
+    () => indexRecords(snap?.records),
+    [snap?.records],
+  )
   const configure = (p, n) =>
     save({ id: 'preferences', type: 'settings', title: '个人设置', ...prefs, ...p }, n)
   const today = day(now)
@@ -639,17 +437,7 @@ function App() {
               </div>
               <div className="row">
                 <Button
-                  onClick={() =>
-                    download(
-                      'Dayflow-未保存内容-' + today + '.json',
-                      JSON.stringify(
-                        [...edits.current.values()].filter((x) => x.failed).map((x) => x.current.current),
-                        null,
-                        2,
-                      ),
-                      'application/json',
-                    )
-                  }
+                  onClick={() => exportFailed(today)}
                   title="仅导出未保存的文字和附件引用，文件未加密"
                 >
                   导出未保存内容

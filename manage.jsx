@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react'
 import { Lock, Shield, ArrowUp, FileDown } from 'lucide-react'
 import { pages, useApp, Title, Select, Field, Button, Small, id, Modal } from './ui.jsx'
 import { modules, day, moduleOf } from './shared.mjs'
-import { download } from './notes.jsx'
+import { download } from './client/download.mjs'
 const sections = { ...modules, notes: '便签', review: '复盘' }
 export function Locked({ snap, post, message }) {
   const [p, set] = useState('')

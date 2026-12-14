@@ -68,7 +68,9 @@ import {
   modules,
   appVersion,
 } from './shared.mjs'
-import { useDraft, download, Markdown } from './notes.jsx'
+import { useDraft } from './client/useDraft.js'
+import { download } from './client/download.mjs'
+import { Markdown } from './client/Markdown.jsx'
 import { Tasks, done } from './plans.jsx'
 export function Review() {
   const { today, of, review, timers, on, destination, tasks, go, change, save, prefs } = useApp()

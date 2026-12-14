@@ -23,7 +23,8 @@ import {
 } from './ui.jsx'
 import { Trophy, Clock3, CalendarDays, Wallet, NotebookPen, Users, CircleCheck } from 'lucide-react'
 import { at, day, clock, timerSegments, durationOn, pity, shift, sum } from './shared.mjs'
-import { download, Markdown } from './notes.jsx'
+import { download } from './client/download.mjs'
+import { Markdown } from './client/Markdown.jsx'
 const opts = (a) => Object.fromEntries(a.map((x) => [x.id, x.title]))
 const num = (k, label, min = 0) => [k, label, 'number', { min, step: 1 }, true]
 export function ManualTime({ game, pr }) {

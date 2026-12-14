@@ -5,6 +5,7 @@ import { dirname, join, resolve } from 'node:path'
 import { execFileSync } from 'node:child_process'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
+const output = process.env.DAYFLOW_OUTPUT || 'output'
 const dir = mkdtempSync(resolve('tmp', '纯离线 中文环境 '))
 const home = join(dir, '我的数据')
 const cwd = join(dir, 'Dayflow')
@@ -44,7 +45,7 @@ async function stop() {
 let browser
 try {
   for (const [path, bytes] of Object.entries(
-    unzipSync(readFileSync(`output/Dayflow-${appVersion}-Windows-x64.zip`)),
+    unzipSync(readFileSync(join(output, `Dayflow-${appVersion}-Windows-x64.zip`))),
   )) {
     const target = resolve(dir, path)
     assert.ok(target.startsWith(cwd + '\\'))
@@ -73,7 +74,7 @@ try {
   })
   await p.goto(url)
   await p.getByLabel('快速备忘').waitFor({ timeout: 8000 })
-  await p.screenshot({ path: `output/Dayflow-${appVersion}-离线版首页.png` })
+  await p.screenshot({ path: join(output, `Dayflow-${appVersion}-离线版首页.png`) })
   await p.getByLabel('快速备忘').fill('完整离线交付测试')
   await p.getByText('已保存到本机', { exact: true }).first().waitFor({ timeout: 8000 })
   await p.goto('about:blank')
@@ -82,9 +83,21 @@ try {
   assert.equal((await state()).records[0].body, '完整离线交付测试')
   await p.goto(url)
   await p.locator('.recent').filter({ hasText: '完整离线交付测试' }).waitFor({ timeout: 8000 })
+  // Exercise the three lazy entry points using the files extracted from the ZIP.
+  p.setDefaultTimeout(10000)
+  const click = (name) => p.getByRole('button', { name, exact: true }).first().click()
+  await p.locator('nav').getByLabel('便签').click()
+  await click('新建便签')
+  await p.getByLabel('便签正文').fill('```js\nconst ok = true\n```\n\n$$a+b$$')
+  await p.getByText('已保存到本机', { exact: true }).first().waitFor()
+  await click('预览')
+  await p.locator('.md .hljs code span').first().waitFor()
+  await p.locator('.md .katex').first().waitFor()
+  await click('富文本')
+  await p.locator('.toastui-editor-ww-container .ProseMirror').waitFor()
   assert.deepEqual(net, [])
   console.log(
-    'PASS: isolated ZIP, no global Node on PATH, no external browser requests, Chinese path, empty start, duplicate start, persistence and restart',
+    'PASS: isolated ZIP, no global Node on PATH, no external browser requests, Chinese path, empty start, duplicate start, persistence, restart and lazy editors',
   )
 } finally {
   await browser?.close()
